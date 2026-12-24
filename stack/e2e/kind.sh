@@ -83,11 +83,15 @@ hc install iacstack-controller "$chart" "${settings[@]}" -n platform-system \
 kc create -f "$LAB/stack.yaml"
 kc -n day2-operations wait --for=condition=Idle iacstack/local-day2 --timeout=90s
 source e2e/fixtures.sh
-if [[ "$lane" == candidate && "${1:-}" != candidate-day2 ]]; then
-  export STACK_MCP_RETRY_KIND="$LAB" PROBE_IMAGE="$image"
-  source e2e/retry-fixtures.sh
-  selected='^Test(Kind|RetryKind)$'
-else
-  selected='^TestKind$'
+selected='^TestKind$'
+if [[ "$lane" == candidate ]]; then
+  # TestKind checks an unpinned profile on the candidate. Only the released
+  # API is tested with a deliberate pin to verify the missing resource.
+  export STACK_MCP_RETRY_KIND="$LAB"
+  if [[ "${1:-}" == candidate ]]; then
+    export PROBE_IMAGE="$image"
+    source e2e/retry-fixtures.sh
+    selected='^Test(Kind|RetryKind)$'
+  fi
 fi
 STACK_MCP_KIND="$LAB" go test -v -count=1 -timeout=18m -run "$selected" ./e2e
