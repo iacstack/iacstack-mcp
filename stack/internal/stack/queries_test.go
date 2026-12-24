@@ -203,7 +203,9 @@ func TestClient(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(stackObject("n"))
+		o := stackObject("n")
+		o["status"] = Object{"conditions": []any{Object{"type": "Ready", "status": "True", "reason": "Verified", "observedGeneration": 2}}}
+		json.NewEncoder(w).Encode(o)
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()

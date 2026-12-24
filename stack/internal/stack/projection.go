@@ -59,11 +59,11 @@ func identity(o Object) Identity {
 }
 
 type Condition struct {
-	Condition string `json:"condition,omitempty"`
-	Reason    string `json:"reason,omitempty"`
-	Current   *bool  `json:"conditionCurrent,omitempty"`
-	Since     string `json:"conditionSince,omitempty"`
-	Age       *int64 `json:"conditionAgeSeconds,omitempty"`
+	Type    string `json:"condition,omitempty"`
+	Reason  string `json:"reason,omitempty"`
+	Current *bool  `json:"conditionCurrent,omitempty"`
+	Since   string `json:"conditionSince,omitempty"`
+	Age     *int64 `json:"conditionAgeSeconds,omitempty"`
 }
 type Workflow struct {
 	Namespace string `json:"namespace"`
@@ -100,10 +100,10 @@ func row(o Object) Row {
 		}
 		g := num(c, "observedGeneration")
 		current := g == r.Generation && g > 0
-		if r.Condition.Condition != "" && !current {
+		if r.Type != "" && !current {
 			continue
 		}
-		r.Condition = Condition{Condition: code(str(c, "type")), Reason: code(str(c, "reason")), Since: timestamp(c, "lastTransitionTime")}
+		r.Condition = Condition{Type: code(str(c, "type")), Reason: code(str(c, "reason")), Since: timestamp(c, "lastTransitionTime")}
 		if g > 0 && r.Generation > 0 {
 			r.Current = &current
 		}
@@ -116,7 +116,7 @@ func row(o Object) Row {
 		age := max(int64(0), int64(time.Since(t).Seconds()))
 		r.Age = &age
 	}
-	if state, ok := states[r.Condition.Condition]; ok {
+	if state, ok := states[r.Type]; ok {
 		r.State = state
 	}
 	if r.State == "pending" && r.Reason == "Suspended" {
@@ -139,21 +139,24 @@ type Policy struct {
 	ReportRef string `json:"reportRef,omitempty"`
 }
 type Attempt struct {
-	Sequence   int64     `json:"sequence"`
-	Attempt    *int64    `json:"attempt,omitempty"`
-	Phase      string    `json:"phase"`
-	Trigger    string    `json:"trigger,omitempty"`
-	Result     string    `json:"result,omitempty"`
-	Approval   string    `json:"approvalState,omitempty"`
-	Workflow   *Workflow `json:"workflow,omitempty"`
-	Scheduled  string    `json:"scheduledAt,omitempty"`
-	Finished   string    `json:"finishedAt,omitempty"`
-	Duration   *int64    `json:"durationSeconds,omitempty"`
-	Revision   string    `json:"revision,omitempty"`
-	Generation int64     `json:"generation,omitempty"`
-	RunName    string    `json:"runName,omitempty"`
-	RunUID     string    `json:"runUID,omitempty"`
-	Policy     *Policy   `json:"policy,omitempty"`
+	Sequence     int64     `json:"sequence"`
+	Attempt      *int64    `json:"attempt,omitempty"`
+	Phase        string    `json:"phase"`
+	Trigger      string    `json:"trigger,omitempty"`
+	Result       string    `json:"result,omitempty"`
+	Approval     string    `json:"approvalState,omitempty"`
+	Workflow     *Workflow `json:"workflow,omitempty"`
+	Scheduled    string    `json:"scheduledAt,omitempty"`
+	ScheduledFor string    `json:"scheduledFor,omitempty"`
+	Schedule     string    `json:"triggerSchedule,omitempty"`
+	NextRetry    string    `json:"nextRetryAt,omitempty"`
+	Finished     string    `json:"finishedAt,omitempty"`
+	Duration     *int64    `json:"durationSeconds,omitempty"`
+	Revision     string    `json:"revision,omitempty"`
+	Generation   int64     `json:"generation,omitempty"`
+	RunName      string    `json:"runName,omitempty"`
+	RunUID       string    `json:"runUID,omitempty"`
+	Policy       *Policy   `json:"policy,omitempty"`
 }
 
 func (s *Service) attempt(o Object, r Row) *Attempt {
@@ -165,6 +168,9 @@ func (s *Service) attempt(o Object, r Row) *Attempt {
 	}
 	a := &Attempt{Sequence: num(x, "sequence"), Phase: code(str(x, "phase")), Trigger: code(str(x, "trigger")), Result: code(str(x, "result")), Approval: code(str(x, "approvalState")), Workflow: r.Workflow, Scheduled: timestamp(x, "scheduledAt"), Finished: timestamp(x, "finishedAt"), Revision: clean(str(in, "revisionAnnotation")), Generation: num(in, "generation")}
 	a.Duration = duration(a.Scheduled, a.Finished)
+	a.ScheduledFor = timestamp(x, "scheduledFor")
+	a.NextRetry = timestamp(x, "nextRetryAt")
+	a.Schedule = code(str(x, "triggerSchedule"))
 	if n, ok := x["attempt"].(int64); ok && n >= 0 {
 		a.Attempt = &n
 	}
@@ -251,7 +257,7 @@ func derive(o, q Object, r Row) Slot {
 		default:
 			return unknown
 		}
-	} else if r.Current != nil && *r.Current && r.Condition.Condition == "ReconcilePending" {
+	} else if r.Current != nil && *r.Current && r.Type == "ReconcilePending" {
 		switch r.Reason {
 		case "DependencyBlocked", "DependencyCycle":
 			v.State = "WaitingForDependencies"
