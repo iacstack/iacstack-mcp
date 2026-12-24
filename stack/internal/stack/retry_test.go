@@ -63,6 +63,26 @@ func TestRetryWireContract(t *testing.T) {
 	}
 }
 
+func TestJointRetryClosure(t *testing.T) {
+	s := Service{Config: Config{RetryContract: retryJointContract}}
+	o, x := technicalFailure()
+	if !s.retryPinned() || !s.requiresClosure() {
+		t.Fatal("joint pin must require evidence of closure")
+	}
+	if _, err := s.failedAttempt(o, "wf-uid"); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{"", "Active", "Unknown", "NotStarted"} {
+		x["closure"] = state
+		if _, err := s.failedAttempt(o, "wf-uid"); err == nil {
+			t.Fatal("unsafe retry", state)
+		}
+		if s.retryTerminal(Request{Observed: true, Finished: failedAt, Phase: "Succeeded", Closure: state}) {
+			t.Fatal("unsafe terminal observation", state)
+		}
+	}
+}
+
 func TestRetryFailClosed(t *testing.T) {
 	s := Service{Config: Config{RetryContract: retryClosureContract}}
 	for k, v := range (Object{"retryEligible": nil, "retryBlockedReason": "EvidenceUnavailable", "claim": Object{"pending": true}, "closure": nil, "observationEndedAt": failedAt,

@@ -47,7 +47,7 @@ if [[ "${GATE_TEST_RELEASE:-}" == v1.2.1 ]]; then
 else
   (cd "$sourceDir" && CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/gate" ./cmd/iac-policy-gate)
 fi
-CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/server" ./cmd/iac-policy-gate-mcp
+CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -o "$lab/bin/server" ./cmd/iac-policy-gate-mcp
 sha256sum "$lab/bin/gate" "$lab/bin/server" | cut -d' ' -f1
 
 # These are the only plans created by the harness. No backend, apply,

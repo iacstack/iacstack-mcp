@@ -14,9 +14,14 @@ import (
 const retryContract = "39539fc45fab413bbf6b64b2ef5909c80e5d18f1"
 
 const retryClosureContract = "e03f491759348a8197b8ed1e5402ab857369ef55"
+const retryJointContract = "af0d649836f501a9d2e931a20eec309da84dc689"
+
+func (s *Service) requiresClosure() bool {
+	return s.RetryContract == retryClosureContract || s.RetryContract == retryJointContract
+}
 
 func (s *Service) retryPinned() bool {
-	return s.RetryContract == retryContract || s.RetryContract == retryClosureContract
+	return s.RetryContract == retryContract || s.requiresClosure()
 }
 
 // Explicit uncertainty overrides timestamps. Absence is distinct from Unknown.
@@ -79,7 +84,7 @@ func (s *Service) failedAttempt(o Object, expected string) (*RetryAttempt, error
 	if x["retryEligible"] != true || x["retryBlockedReason"] != nil {
 		return nil, Unsupported
 	}
-	if s.RetryContract == retryClosureContract && closure(x) != "Confirmed" {
+	if s.requiresClosure() && closure(x) != "Confirmed" {
 		return nil, Conflict
 	}
 	if !permitsFinish(closure(x)) || x["phase"] != "Failed" || x["result"] != "Failed" || x["reason"] != "ExecutionFailed" || timestamp(x, "finishedAt") == "" ||
@@ -191,7 +196,7 @@ func projectRetry(o Object) (Request, error) {
 	return v, nil
 }
 func (s *Service) retryTerminal(r Request) bool {
-	if !r.Observed || r.Finished == "" || s.RetryContract == retryClosureContract && r.Closure == "" {
+	if !r.Observed || r.Finished == "" || s.requiresClosure() && r.Closure == "" {
 		return false
 	}
 	if r.Phase == "Rejected" {

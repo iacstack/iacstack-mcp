@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Called by kind.sh only in the explicit candidate lane. All builds are local.
 set -euo pipefail
-sha=e03f491759348a8197b8ed1e5402ab857369ef55
+sha=af0d649836f501a9d2e931a20eec309da84dc689
 [[ "$CONTEXT" == kind-iacstack-mcp-v1-* && "$(kubectl config current-context)" == "$CONTEXT" ]]
 echo "Controller and CLI source $sha"
 mkdir -p "$LAB/core" "$LAB/manager"

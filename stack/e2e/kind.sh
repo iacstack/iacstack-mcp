@@ -28,7 +28,8 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$LAB/bin" "$LAB/image"
-go build -trimpath -o "$LAB/bin/" ./cmd/...
+CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -o "$LAB/bin/" ./cmd/...
+(cd "$LAB/bin" && sha256sum iacstack-mcp iacstack-confirm)
 kind create cluster --name "$id" --kubeconfig "$KUBECONFIG" --image kindest/node:v1.35.0 --wait 120s
 created=true
 [[ "$(kubectl config current-context)" == "$CONTEXT" ]]

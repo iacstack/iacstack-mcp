@@ -17,7 +17,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const Version = "0.1.0-dev"
+const Version = "0.1.0"
 
 type Capabilities struct {
 	Version  string `json:"serverVersion"`

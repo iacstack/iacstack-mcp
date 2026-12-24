@@ -12,12 +12,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/iacstack/iacstack-mcp/stack/internal/stack"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const candidate = "e03f491759348a8197b8ed1e5402ab857369ef55"
+const candidate = "af0d649836f501a9d2e931a20eec309da84dc689"
 
 func TestRetryKind(t *testing.T) {
 	dir := os.Getenv("STACK_MCP_RETRY_KIND")
@@ -106,6 +107,37 @@ func TestRetryKind(t *testing.T) {
 					t.Fatal("unexpected confirmation scope")
 				}
 				return stack.Confirmation{Nonce: review.Nonce, Signature: base64.StdEncoding.EncodeToString(ed25519.Sign(key, wire))}
+			}
+			if n == "continuous" {
+				// The isolated lab administrator can change this test binding.
+				// No admin credentials are shared with either MCP process.
+				contextName := os.Getenv("CONTEXT")
+				if !strings.HasPrefix(contextName, "kind-iacstack-mcp-v1-") {
+					t.Fatal("unexpected cluster")
+				}
+				admin := func(args ...string) {
+					base := []string{"--kubeconfig", filepath.Join(dir, "kube"), "--context", contextName, "-n", "retry-lab"}
+					if err := exec.CommandContext(t.Context(), "kubectl", append(base, args...)...).Run(); err != nil {
+						t.Fatal("fixture binding", err)
+					}
+					time.Sleep(2 * time.Second)
+				}
+				admin("create", "rolebinding", "transient-retry", "--role=retry", "--serviceaccount=day2-operations:reader")
+				transient := connect(t, "reader", n, candidate)
+				if !slices.Contains(transient.tools(), "request_retry") {
+					t.Fatal("temporary grant not observed")
+				}
+				ticket := sign(transient)
+				admin("delete", "rolebinding", "transient-retry")
+				out, err := transient.CallTool(t.Context(), &mcp.CallToolParams{Name: "request_retry", Arguments: ticket})
+				if err != nil || !out.IsError || !strings.Contains(out.Content[0].(*mcp.TextContent).Text, "Forbidden") {
+					t.Fatal("live retry revocation not enforced")
+				}
+				c.call("get_request", M{"kind": "retry", "name": "retry-" + prev["workflow"].(M)["name"].(string)}, true)
+				if after := get(); after["retryEligible"] != true || after["workflow"].(M)["uid"] != uid {
+					t.Fatal("failure changed after revocation")
+				}
+				t.Log("retry create revoked after signing, Forbidden and original eligible failure preserved")
 			}
 			a := sign(c)
 			second := connect(t, "operator", n, candidate)
