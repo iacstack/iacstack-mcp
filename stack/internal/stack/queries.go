@@ -306,7 +306,7 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 		switch r.Phase {
 		case "Expired", "Rejected":
 			v.Terminal = true
-		case "Succeeded", "Failed", "Cancelled":
+		case "Succeeded", "Failed", "Cancelled", "Blocked":
 			v.Terminal = r.Sequence > 0 && r.Finished != ""
 		}
 		return v, nil

@@ -1,26 +1,28 @@
 # IaC Stack MCP
 
-Optional [Model Context Protocol](https://modelcontextprotocol.io/) integrations for the IaC Stack ecosystem.
+Local [Model Context Protocol](https://modelcontextprotocol.io/) integration for [IaC Stack](https://iacstack.io). The [Stack module](stack) is a standalone Go V1 candidate for Controller v0.5.0. It combines diagnostics and explicitly enabled, signed requests in one installation. No package, tag, registry or marketplace release has been published here.
 
-**Status: planned / pre-implementation.** This repository has been initialized for development. No server, package, or release is available yet.
+[Install and connect · EN / PT-BR](docs/local.md) · [Access and safety](docs/security.md) · [Kind qualification](docs/qualification.md) · [Contract backlog](ROADMAP.md)
 
-## Planned components
+### What you can do
 
-| Component | Purpose |
-| --- | --- |
-| IaC Stack MCP | Kubernetes-based infrastructure diagnosis, fleet and dependency visibility, execution evidence, and explicitly authorized reconciliation and OnDemand requests. |
-| IaC Policy Gate MCP | Local, read-only evaluation of Terraform/OpenTofu plan JSON against versioned policies, with structured findings and explanations. |
+- Inspect fleet health, unresolved drift, managed approval, failures, visible prerequisites, retained requests and current attempts. Follow an exact Workflow UID to steps, a sanitized log tail, authorized artifact names and any recorded policy decision.
+- With opt-in authorization, ask for reconciliation through an existing slot or create an immutable OnDemand request with approved runtime values. Review and sign each operation separately. Track the result by request UID.
+- Keep existing GitOps, workflows, policy, approval and technical authorization in control. There is no Stack mutation, generic shell, state reader, direct apply, approval action or administrative retry. Manual retry and drift windows report Unsupported on this baseline.
 
-The components will be independently installable and versioned. Neither is required by the controller or Policy Gate. The Stack MCP uses existing Kubernetes APIs and authorization contracts; it does not modify declarative GitOps intent, approve changes, or execute infrastructure directly. The Gate MCP does not require a cluster.
+### Build from source
 
-## Design and documentation
+```sh
+cd stack
+go test ./...
+go build -trimpath -o bin/ ./cmd/...
+go build -trimpath -o bin/stack-console ./examples/client
+```
 
-- [RFC-006 — MCP integration](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/rfc-006-mcp-integration.md)
-- [IaC Stack Controller](https://github.com/iacstack/iac-stack-controller) · [Documentation](https://iacstack.io)
-- [IaC Policy Gate](https://github.com/iacstack/iac-policy-gate) · [Documentation](https://policygate.iacstack.io)
+See [local setup](docs/local.md) for the explicit static kubeconfig, profile and stdio settings. Read-only is the default. Keep all writes disabled unless the independent confirmation and authorization boundaries are in place.
 
-Installation and compatibility instructions will be provided after implementation and qualification.
+**Em português** — Consulte a frota e as dependências visíveis, confira o histórico disponível e acompanhe pedidos. Operações exigem autorização efetiva e confirmação externa vinculada ao pedido. Veja o [guia local em português](docs/local.md#uso-local-em-português).
 
-## License
+The shared repository is organized by independent component. IaC Policy Gate MCP is deferred. No evaluator is included. [RFC-006](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/rfc-006-mcp-integration.md) provides design context.
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE)
