@@ -1,0 +1,61 @@
+IaC Policy Gate MCP · Linux amd64 · Go 1.27.5 · 2026-12-24 UTC
+Code cc17df568d56e16116470655a39b102fe184eb9d
+Local module tests
+TestStdio	skip
+TestProfileBoundary	pass
+TestNoSymlinks	pass
+TestPackPins	pass
+TestPrivateFields	pass
+TestReviewLifetime	pass
+TestProcessBounds	pass
+TestPartialReports	pass
+External suite · executable hashes in Gate, MCP order
+Testing IaC Policy Gate CLI from 726ca866471a3e96a9ed761049dcb647236ac850
+bff4c373c92dcd5146667f9091c5e9e1cace36e5aa22e1366ffcea6540f1eb47
+c0bed803f77e79f1831b530e29c145def0680647b5abbe550f1d7a22b40f76dd
+Terraform v1.17.2
+OpenTofu v1.13.13
+--- PASS: TestStdio (3.47s)
+    --- PASS: TestStdio/discovery (0.01s)
+    --- PASS: TestStdio/passing-uat (0.02s)
+    --- PASS: TestStdio/passing-prod (0.02s)
+    --- PASS: TestStdio/failing-uat (0.01s)
+    --- PASS: TestStdio/unknown-uat (0.02s)
+    --- PASS: TestStdio/review-common (0.06s)
+    --- PASS: TestStdio/review-iam (0.08s)
+    --- PASS: TestStdio/review-combined (0.04s)
+    --- PASS: TestStdio/review-fsbp (2.13s)
+    --- PASS: TestStdio/terraform-dev-inputs (0.02s)
+    --- PASS: TestStdio/terraform-offlist-inputs (0.02s)
+    --- PASS: TestStdio/tofu-dev-inputs (0.02s)
+    --- PASS: TestStdio/tofu-offlist-inputs (0.02s)
+    --- PASS: TestStdio/identity-iam (0.07s)
+    --- PASS: TestStdio/trust-iam (0.07s)
+    --- PASS: TestStdio/resource-iam (0.07s)
+    --- PASS: TestStdio/malformed-iam (0.08s)
+    --- PASS: TestStdio/secret-uat (0.02s)
+    --- PASS: TestStdio/state-uat (0.01s)
+    --- PASS: TestStdio/duplicate-iam (0.01s)
+    --- PASS: TestStdio/isolation (0.26s)
+    --- PASS: TestStdio/pins (0.31s)
+    --- PASS: TestStdio/forbidden (0.01s)
+ok  	github.com/iacstack/iacstack-mcp/policy-gate/e2e	3.477s
+OASIS SARIF 2.1.0 validated 17
+Ordinary Go regression · Stack 5b46a93d1f807ec2f754c8e675868dbb28abbc88
+TestInteractiveConfirmation	pass
+TestKind	skip
+TestRetryKind	skip
+TestClosureNeedsEvidence	pass
+TestUnavailableAndUnsupported	pass
+TestOverrides	pass
+TestConsentAndDelivery	pass
+TestProjection	pass
+TestRequestStates	pass
+TestGraphIsolation	pass
+TestFleetBounded	pass
+TestEvidence	pass
+TestClient	pass
+TestRetryWireContract	pass
+TestRetryFailClosed	pass
+TestRetryObservation	pass
+TestRetryAmbiguousDelivery	pass
