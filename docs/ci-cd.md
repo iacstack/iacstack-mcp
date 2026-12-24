@@ -12,7 +12,7 @@ for module in stack policy-gate; do
 done
 ```
 
-[Stack](../.github/workflows/stack.yml), [Gate](../.github/workflows/policy-gate.yml), [Packages](../.github/workflows/release.yml) run on every PR and main push including single-module/docs changes. No ordinary build publishes or creates a cluster. Gate CI also runs pinned official/source CLI parity with synthetic provider-free plans and SARIF; Package CI tests installed archives without credentials and compiles arm64 (compile-only). Offline fixtures cover exact main SHA, missing/stale/failed/non-push evidence, archive mismatch, EKS ownership and scoped cleanup.
+[Stack](../.github/workflows/stack.yml), [Gate](../.github/workflows/policy-gate.yml), [Packages](../.github/workflows/release.yml) run on every PR and main push including single-module/docs changes. No ordinary build publishes or creates a cluster. Gate CI also runs pinned official/source CLI parity with synthetic provider-free plans and SARIF; Package CI tests installed archives without credentials and compiles arm64 (compile-only). The Stack verify job also runs pinned actionlint v1.7.12 over every workflow, including manual-only workflows, without dispatching them; shell fixture syntax is checked separately. Offline fixtures cover exact main SHA, missing/stale/failed/non-push evidence, archive mismatch, EKS ownership and scoped cleanup.
 
 ## Stack qualification
 

@@ -8,31 +8,40 @@ on:
         options: [up, test, down]
         required: true
       session:
+        type: string
         description: Pre-approved unique sandbox session
         required: true
       reviewed_sha:
+        type: string
         description: Exact reviewed workflow SHA
         required: true
       expiry:
+        type: string
         description: UTC expiry (up only, max eight hours)
       prepare_fixture:
-        description: Test phase only: prepare a fresh pinned no-op fixture, then stop for independent review
+        description: "Test phase only: prepare a fresh pinned no-op fixture, then stop for independent review"
         type: boolean
         default: false
       fixture_stack:
+        type: string
         description: Harmless prepared stack (test only)
       receipt_name:
+        type: string
         description: Separately authorized request name (test only)
       receipt_uid:
+        type: string
         description: Its immutable UID (test only)
 permissions:
   contents: read
-  id-token: write
 concurrency:
   group: stack-mcp-eks-sandbox
   cancel-in-progress: false
 jobs:
   sandbox:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.reviewed_sha == github.sha
+    permissions:
+      contents: read
+      id-token: write
     environment: stack-mcp-eks-sandbox
     # Restricted ephemeral runner with pre-approved private VPC route and required tools.
     runs-on: [self-hosted, linux, x64, mcp-eks-sandbox]

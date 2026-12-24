@@ -1,0 +1,3 @@
+# Only the explicitly authorized, isolated EKS runner label is recognized.
+self-hosted-runner:
+  labels: [mcp-eks-sandbox]

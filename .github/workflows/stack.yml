@@ -20,6 +20,9 @@ jobs:
         with:
           go-version: '1.27.5'
           cache-dependency-path: stack/go.sum
+      - name: Validate every GitHub Actions workflow
+        working-directory: .
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= -pyflakes=
       - run: bash ../scripts/version.sh check && bash ../scripts/test-offline.sh
       - run: go mod verify && go mod tidy -diff
       - run: test -z "$(gofmt -l .)" && go vet ./...
