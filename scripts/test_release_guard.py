@@ -10,16 +10,70 @@ WORKFLOWS = ["stack.yml", "policy-gate.yml", "release.yml"]
 class ReleaseGuardTests(unittest.TestCase):
     def test_main_push_filters_removed(self):
         root = Path(__file__).resolve().parents[1]
-        for changes in ("stack-only", "gate-only", "shared-package", "docs-only"):
-            for file in WORKFLOWS:
-                with self.subTest(changes=changes, workflow=file):
-                    yml = (root/".github"/"workflows"/file).read_text()
-                    push = yml.split("  push:\n",1)[1].split("\npermissions:",1)[0].split("\n  workflow_dispatch:",1)[0]
-                    self.assertIn("branches: [main]", push)
-                    self.assertNotIn("paths:", push)
-                    self.assertNotIn("paths-ignore:", push)
-                    run = {"head_sha":SHA,"head_branch":"main","event":"push","conclusion":"success","path":".github/workflows/"+file}
-                    m.push_evidence({"workflow_runs":[run]}, SHA, run["path"])
+        for file in WORKFLOWS:
+            with self.subTest(workflow=file):
+                yml = (root/".github"/"workflows"/file).read_text()
+                push = yml.split("  push:\n",1)[1].split("\npermissions:",1)[0].split("\n  workflow_dispatch:",1)[0]
+                self.assertIn("branches: [main]", push)
+                self.assertNotIn("paths:", push)
+                self.assertNotIn("paths-ignore:", push)
+                run = {"head_sha":SHA,"head_branch":"main","event":"push","conclusion":"success","path":".github/workflows/"+file}
+                m.push_evidence({"workflow_runs":[run]}, SHA, run["path"])
+    def test_release_uses_only_approved_candidate(self):
+        root = Path(__file__).resolve().parents[1]
+        yml = (root/".github/workflows/release.yml").read_text()
+        package, publish = yml.split("  publish:\n    if:", 1)
+        self.assertIn("github.event_name != 'workflow_dispatch' || !inputs.publish", package)
+        self.assertIn("steps.unreleased.outputs.stage == 'true'", package)
+        self.assertNotIn("needs: package", publish)
+        self.assertNotIn("scripts/package.sh", publish)
+        self.assertNotIn("scripts/smoke.sh", publish)
+        self.assertNotIn("--clobber", publish)
+        self.assertIn("candidate_artifact_id", publish)
+        self.assertIn("github-token:", publish)
+        self.assertIn("scripts/release_guard.py candidate", publish)
+        self.assertIn("sha256sum --strict -c -", publish)
+        kind = (root/".github/workflows/stack-kind.yml").read_text()
+        self.assertIn("scripts/release_guard.py push", kind)
+        self.assertIn('if [[ "$LANE" != released ]]; then go test -race', kind)
+
+    def test_candidate_identity(self):
+        repo = {"id": 23, "full_name": "iacstack/iacstack-mcp"}
+        run = {"repository": repo, "head_repository": repo, "run_attempt": 1, "id": 42,
+               "head_sha": SHA, "head_branch": "main", "event": "push", "status": "completed",
+               "conclusion": "success", "path": ".github/workflows/release.yml"}
+        source = {"id": 42, "repository_id": 23, "head_repository_id": 23,
+                  "head_branch": "main", "head_sha": SHA}
+        artifact = {"id": 84, "name": f"mcp-linux-amd64-{SHA}-1", "expired": False,
+                    "digest": "sha256:" + "c"*64, "workflow_run": source}
+        m.candidate_evidence(run, artifact, SHA, "42", "84")
+        m.candidate_evidence({**run, "event": "workflow_dispatch"}, artifact, SHA, "42", "84")
+        for changes in ({"head_repository": {"id": 99}}, {"head_sha": "b"*40},
+                        {"head_branch": "topic"}, {"event": "pull_request"}, {"path": "other"},
+                        {"conclusion": "failure"}, {"status": "in_progress"}, {"run_attempt": 2}):
+            with self.subTest(run=changes), self.assertRaises(ValueError):
+                m.candidate_evidence({**run, **changes}, artifact, SHA, "42", "84")
+        for changes in ({"id": 85}, {"expired": True}, {"digest": None}, {"name": "other"},
+                        {"workflow_run": {**source, "head_sha": "b"*40}},
+                        {"workflow_run": {**source, "repository_id": 99}},
+                        {"workflow_run": {**source, "id": 43}}):
+            with self.subTest(artifact=changes), self.assertRaises(ValueError):
+                m.candidate_evidence(run, {**artifact, **changes}, SHA, "42", "84")
+
+    def test_draft_resume(self):
+        draft = {"draft": True, "prerelease": False, "target_commitish": SHA,
+                 "tag_name": "v0.1.0", "name": "IaC Stack MCP and IaC Policy Gate MCP v0.1.0",
+                 "body": "notes\n", "assets": []}
+        self.assertEqual(m.draft_assets([draft], SHA, "0.1.0", "notes"), [])
+        asset = {"id": 1, "name": "SHA256SUMS", "state": "uploaded"}
+        self.assertEqual(m.draft_assets([{**draft, "assets": [asset]}], SHA, "0.1.0", "notes"), ["SHA256SUMS"])
+        for changes in ({"draft": False}, {"target_commitish": "b"*40}, {"prerelease": True},
+                        {"body": "changed"}, {"tag_name": "v0.2.0"},
+                        {"assets": [asset, asset]}, {"assets": [{**asset, "name": "extra"}]},
+                        {"assets": [{**asset, "state": "starter"}]}):
+            with self.subTest(draft=changes), self.assertRaises(ValueError):
+                m.draft_assets([{**draft, **changes}], SHA, "0.1.0", "notes")
+
     def test_missing_failed_stale_manual(self):
         path = ".github/workflows/stack.yml"
         run = {"head_sha":SHA,"head_branch":"main","event":"push","conclusion":"success","path":path}
@@ -40,6 +94,9 @@ class ReleaseGuardTests(unittest.TestCase):
                 checks.append(hashlib.sha256(path.read_bytes()).hexdigest()+"  "+path.name)
             (root/"SHA256SUMS").write_text("\n".join(checks)+"\n")
             m.archives(root,"0.1.0")
+            (root/"extra").write_text("unexpected")
+            with self.assertRaises(ValueError): m.archives(root,"0.1.0")
+            (root/"extra").unlink()
             path.write_bytes(b"changed")
             with self.assertRaises(ValueError): m.archives(root,"0.1.0")
             with self.assertRaises(ValueError): m.archives(root,"0.2.0")

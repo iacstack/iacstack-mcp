@@ -15,6 +15,7 @@ on:
         required: true
 permissions:
   contents: read
+  actions: read
 jobs:
   qualify:
     runs-on: ubuntu-latest
@@ -31,12 +32,20 @@ jobs:
         env:
           REVIEWED_SHA: ${{ inputs.reviewed_sha }}
           LANE: ${{ inputs.lane }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$REVIEWED_SHA" =~ ^[a-f0-9]{40}$ && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
           [[ "$LANE" == released || "$LANE" == candidate || "$LANE" == candidate-day2 ]]
-          bash scripts/version.sh check
-          bash scripts/test-offline.sh
+          if [[ "$LANE" == released ]]; then
+            [[ "$GITHUB_REPOSITORY" == iacstack/iacstack-mcp && "$GITHUB_REF" == refs/heads/main ]]
+            # Reuse same-SHA offline and race coverage from the actual main push.
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/stack.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA")
+            python3 -B scripts/release_guard.py push "$GITHUB_SHA" .github/workflows/stack.yml <<<"$runs"
+          else
+            # Development candidates may not yet have exact-main evidence.
+            bash scripts/test-offline.sh
+          fi
           go install sigs.k8s.io/kind@v0.31.0
           export PATH="$(go env GOPATH)/bin:$PATH"
           # Verify downloads using upstream release checksums; never use runner's ambient kubeconfig.
@@ -59,5 +68,5 @@ jobs:
         run: |
           set -euo pipefail
           cd stack
-          go test -race -count=1 ./...
+          if [[ "$LANE" != released ]]; then go test -race -count=1 ./...; fi
           bash e2e/kind.sh "$LANE"
