@@ -267,9 +267,16 @@ func (s *Service) requests(ctx context.Context, q RequestQuery) (History, error)
 
 type RequestInput struct {
 	Name string `json:"name"`
+	Kind string `json:"kind,omitempty" jsonschema:"run (default) or retry"`
 }
 
 func (s *Service) getRequest(ctx context.Context, q RequestInput) (Request, error) {
+	if q.Kind == "retry" {
+		return s.readRetry(ctx, q.Name)
+	}
+	if q.Kind != "" && q.Kind != "run" {
+		return Request{}, Invalid
+	}
 	o, e := s.get(ctx, runs, q.Name)
 	if e != nil {
 		return Request{}, e
@@ -278,7 +285,7 @@ func (s *Service) getRequest(ctx context.Context, q RequestInput) (Request, erro
 }
 
 type OperationInput struct {
-	Kind     string `json:"kind" jsonschema:"run or reconcile"`
+	Kind     string `json:"kind" jsonschema:"run, reconcile or retry"`
 	Name     string `json:"name" jsonschema:"Request name (slot name for reconcile)"`
 	UID      string `json:"uid" jsonschema:"Request UID from submission or named read"`
 	Sequence int64  `json:"sequence,omitempty" jsonschema:"Required for reconcile"`
@@ -294,8 +301,8 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 	if !opaque(q.UID) {
 		return Result{}, Invalid
 	}
-	if q.Kind == "run" && q.Sequence == 0 {
-		r, e := s.getRequest(ctx, RequestInput{q.Name})
+	if (q.Kind == "run" || q.Kind == "retry") && q.Sequence == 0 {
+		r, e := s.getRequest(ctx, RequestInput{Name: q.Name, Kind: q.Kind})
 		if e != nil {
 			return Result{}, e
 		}
@@ -303,11 +310,15 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 			return Result{}, Conflict
 		}
 		v := Result{State: r.Phase, Request: &r}
+		if q.Kind == "retry" {
+			v.Terminal = s.retryTerminal(r)
+			return v, nil
+		}
 		switch r.Phase {
 		case "Expired", "Rejected":
-			v.Terminal = true
+			v.Terminal = r.Closure == "" || r.Closure == "NotStarted"
 		case "Succeeded", "Failed", "Cancelled", "Blocked":
-			v.Terminal = r.Sequence > 0 && r.Finished != ""
+			v.Terminal = r.Sequence > 0 && r.Finished != "" && permitsFinish(r.Closure)
 		}
 		return v, nil
 	}
@@ -337,5 +348,5 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 	if v.Reason == "RetryScheduled" {
 		return Result{State: "RetryScheduled", Attempt: a}, nil
 	}
-	return Result{State: a.Phase, Terminal: a.Finished != "" && slices.Contains([]string{"Succeeded", "Failed", "Cancelled", "Blocked"}, a.Phase), Attempt: a}, nil
+	return Result{State: a.Phase, Terminal: a.Finished != "" && permitsFinish(a.Closure) && slices.Contains([]string{"Succeeded", "Failed", "Cancelled", "Blocked"}, a.Phase), Attempt: a}, nil
 }

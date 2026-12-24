@@ -66,7 +66,7 @@ type Condition struct {
 	Age     *int64 `json:"conditionAgeSeconds,omitempty"`
 }
 type Workflow struct {
-	Namespace string `json:"namespace"`
+	Namespace string `json:"namespace,omitempty"`
 	Name      string `json:"name"`
 	UID       string `json:"uid,omitempty"`
 }
@@ -139,24 +139,28 @@ type Policy struct {
 	ReportRef string `json:"reportRef,omitempty"`
 }
 type Attempt struct {
-	Sequence     int64     `json:"sequence"`
-	Attempt      *int64    `json:"attempt,omitempty"`
-	Phase        string    `json:"phase"`
-	Trigger      string    `json:"trigger,omitempty"`
-	Result       string    `json:"result,omitempty"`
-	Approval     string    `json:"approvalState,omitempty"`
-	Workflow     *Workflow `json:"workflow,omitempty"`
-	Scheduled    string    `json:"scheduledAt,omitempty"`
-	ScheduledFor string    `json:"scheduledFor,omitempty"`
-	Schedule     string    `json:"triggerSchedule,omitempty"`
-	NextRetry    string    `json:"nextRetryAt,omitempty"`
-	Finished     string    `json:"finishedAt,omitempty"`
-	Duration     *int64    `json:"durationSeconds,omitempty"`
-	Revision     string    `json:"revision,omitempty"`
-	Generation   int64     `json:"generation,omitempty"`
-	RunName      string    `json:"runName,omitempty"`
-	RunUID       string    `json:"runUID,omitempty"`
-	Policy       *Policy   `json:"policy,omitempty"`
+	Closure            string    `json:"closure,omitempty"`
+	RetryEligible      *bool     `json:"retryEligible,omitempty"`
+	RetryBlockedReason string    `json:"retryBlockedReason,omitempty"`
+	Origin             string    `json:"origin,omitempty"`
+	Sequence           int64     `json:"sequence"`
+	Attempt            *int64    `json:"attempt,omitempty"`
+	Phase              string    `json:"phase"`
+	Trigger            string    `json:"trigger,omitempty"`
+	Result             string    `json:"result,omitempty"`
+	Approval           string    `json:"approvalState,omitempty"`
+	Workflow           *Workflow `json:"workflow,omitempty"`
+	Scheduled          string    `json:"scheduledAt,omitempty"`
+	ScheduledFor       string    `json:"scheduledFor,omitempty"`
+	Schedule           string    `json:"triggerSchedule,omitempty"`
+	NextRetry          string    `json:"nextRetryAt,omitempty"`
+	Finished           string    `json:"finishedAt,omitempty"`
+	Duration           *int64    `json:"durationSeconds,omitempty"`
+	Revision           string    `json:"revision,omitempty"`
+	Generation         int64     `json:"generation,omitempty"`
+	RunName            string    `json:"runName,omitempty"`
+	RunUID             string    `json:"runUID,omitempty"`
+	Policy             *Policy   `json:"policy,omitempty"`
 }
 
 func (s *Service) attempt(o Object, r Row) *Attempt {
@@ -168,6 +172,12 @@ func (s *Service) attempt(o Object, r Row) *Attempt {
 	}
 	a := &Attempt{Sequence: num(x, "sequence"), Phase: code(str(x, "phase")), Trigger: code(str(x, "trigger")), Result: code(str(x, "result")), Approval: code(str(x, "approvalState")), Workflow: r.Workflow, Scheduled: timestamp(x, "scheduledAt"), Finished: timestamp(x, "finishedAt"), Revision: clean(str(in, "revisionAnnotation")), Generation: num(in, "generation")}
 	a.Duration = duration(a.Scheduled, a.Finished)
+	a.Closure = closure(x)
+	if eligible, ok := x["retryEligible"].(bool); ok {
+		a.RetryEligible = &eligible
+	}
+	a.RetryBlockedReason = code(str(x, "retryBlockedReason"))
+	a.Origin = code(str(x, "origin"))
 	a.ScheduledFor = timestamp(x, "scheduledFor")
 	a.NextRetry = timestamp(x, "nextRetryAt")
 	a.Schedule = code(str(x, "triggerSchedule"))
@@ -269,20 +279,22 @@ func derive(o, q Object, r Row) Slot {
 }
 
 type Request struct {
-	Name     string    `json:"name"`
-	UID      string    `json:"uid"`
-	Stack    Identity  `json:"stack"`
-	Phase    string    `json:"phase"`
-	Observed bool      `json:"controllerObserved"`
-	Reason   string    `json:"reason,omitempty"`
-	Workflow *Workflow `json:"workflow,omitempty"`
-	Sequence int64     `json:"sequence,omitempty"`
-	Attempt  *int64    `json:"attempt,omitempty"`
-	Created  string    `json:"createdAt,omitempty"`
-	Accepted string    `json:"acceptedAt,omitempty"`
-	Started  string    `json:"startedAt,omitempty"`
-	Finished string    `json:"finishedAt,omitempty"`
-	Duration *int64    `json:"durationSeconds,omitempty"`
+	Closure  string        `json:"closure,omitempty"`
+	Previous *RetryAttempt `json:"previousExecution,omitempty"`
+	Name     string        `json:"name"`
+	UID      string        `json:"uid"`
+	Stack    Identity      `json:"stack"`
+	Phase    string        `json:"phase"`
+	Observed bool          `json:"controllerObserved"`
+	Reason   string        `json:"reason,omitempty"`
+	Workflow *Workflow     `json:"workflow,omitempty"`
+	Sequence int64         `json:"sequence,omitempty"`
+	Attempt  *int64        `json:"attempt,omitempty"`
+	Created  string        `json:"createdAt,omitempty"`
+	Accepted string        `json:"acceptedAt,omitempty"`
+	Started  string        `json:"startedAt,omitempty"`
+	Finished string        `json:"finishedAt,omitempty"`
+	Duration *int64        `json:"durationSeconds,omitempty"`
 }
 
 func request(o Object) Request {
@@ -299,6 +311,7 @@ func request(o Object) Request {
 		return v
 	}
 	v.Observed = true
+	v.Closure = closure(st)
 	switch p := str(st, "phase"); p {
 	case "Pending", "WaitingForDependencies", "WaitingForExecution", "Accepted", "Running", "Succeeded", "Failed", "Blocked", "Cancelled", "Rejected", "Expired":
 		v.Phase = p

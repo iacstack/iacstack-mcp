@@ -21,30 +21,32 @@ import (
 )
 
 type Proposal struct {
-	Kind        string            `json:"kind" jsonschema:"run or reconcile"`
-	Stack       string            `json:"stack"`
-	RequestName string            `json:"requestName,omitempty" jsonschema:"Stable event name required for run"`
-	Overrides   map[string]string `json:"overrides,omitempty"`
-	SlotUID     string            `json:"slotUID,omitempty" jsonschema:"Current slot UID for reconcile"`
-	Previous    *int64            `json:"previousSequence,omitempty" jsonschema:"Observed slot sequence for reconcile"`
+	Kind         string            `json:"kind" jsonschema:"run, reconcile or retry"`
+	ExecutionUID string            `json:"executionUID,omitempty" jsonschema:"Required only for retry. Pin the failed execution UID."`
+	Stack        string            `json:"stack"`
+	RequestName  string            `json:"requestName,omitempty" jsonschema:"Stable event name required for run"`
+	Overrides    map[string]string `json:"overrides,omitempty"`
+	SlotUID      string            `json:"slotUID,omitempty" jsonschema:"Current slot UID for reconcile"`
+	Previous     *int64            `json:"previousSequence,omitempty" jsonschema:"Observed slot sequence for reconcile"`
 }
 type Review struct {
-	Contract        string   `json:"contract"`
-	Nonce           string   `json:"nonce"`
-	Expires         int64    `json:"expiresUnix"`
-	Cluster         string   `json:"cluster"`
-	Context         string   `json:"context"`
-	Namespace       string   `json:"namespace"`
-	Client          string   `json:"client"`
-	Principal       string   `json:"principal"`
-	PrincipalUID    string   `json:"principalUID"`
-	Target          Identity `json:"target"`
-	ResourceVersion string   `json:"resourceVersion"`
-	Proposal        Proposal `json:"operation"`
-	SlotVersion     string   `json:"slotVersion,omitempty"`
-	ExistingUID     string   `json:"existingUID,omitempty"`
-	Next            int64    `json:"nextSequence,omitempty"`
-	Impact          string   `json:"impact"`
+	Retry           *RetryAttempt `json:"retry,omitempty"`
+	Contract        string        `json:"contract"`
+	Nonce           string        `json:"nonce"`
+	Expires         int64         `json:"expiresUnix"`
+	Cluster         string        `json:"cluster"`
+	Context         string        `json:"context"`
+	Namespace       string        `json:"namespace"`
+	Client          string        `json:"client"`
+	Principal       string        `json:"principal"`
+	PrincipalUID    string        `json:"principalUID"`
+	Target          Identity      `json:"target"`
+	ResourceVersion string        `json:"resourceVersion"`
+	Proposal        Proposal      `json:"operation"`
+	SlotVersion     string        `json:"slotVersion,omitempty"`
+	ExistingUID     string        `json:"existingUID,omitempty"`
+	Next            int64         `json:"nextSequence,omitempty"`
+	Impact          string        `json:"impact"`
 }
 type Prepared struct {
 	Summary Review `json:"summary"`
@@ -78,7 +80,20 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 	if !ok {
 		return r, Forbidden
 	}
+	if p.Kind != "retry" && p.ExecutionUID != "" {
+		return r, Invalid
+	}
 	switch p.Kind {
+	case "retry":
+		if !s.retryPinned() {
+			return r, Unsupported
+		}
+		if !grant.Retry {
+			return r, Forbidden
+		}
+		if !opaque(p.ExecutionUID) || p.Overrides != nil || p.Previous != nil || p.SlotUID != "" || p.RequestName != "" {
+			return r, Invalid
+		}
 	case "run":
 		if !grant.Run {
 			return r, Forbidden
@@ -103,6 +118,9 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 	if resources[stacks.Resource] != "Served" || p.Kind == "run" && resources[runs.Resource] != "Served" || p.Kind == "reconcile" && resources[slots.Resource] != "Served" {
 		return r, Unsupported
 	}
+	if p.Kind == "retry" && !s.retrySupported(resources) {
+		return r, Unsupported
+	}
 	if e := s.authorize(ctx, p); e != nil {
 		return r, e
 	}
@@ -120,7 +138,7 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 		if !opaque(r.SlotVersion) {
 			return r, Conflict
 		}
-	} else {
+	} else if p.Kind == "run" {
 		// Also enforces named GET permission. Existing records are compared
 		// against the full frozen spec at delivery, including on AlreadyExists.
 		if old, e := s.get(ctx, runs, p.RequestName); e != nil && e != Missing {
@@ -160,6 +178,21 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 	r.Client = c.Client + "@" + c.ClientVersion
 	r.Proposal = p
 	r.Impact = grant.Impact
+	if p.Kind == "retry" {
+		r.Retry, e = s.failedAttempt(o, p.ExecutionUID)
+		if e != nil {
+			return Review{}, e
+		}
+		old, err := s.get(ctx, retries, r.Retry.requestName())
+		if err == nil {
+			if !retryMatches(old, r) {
+				return Review{}, Conflict
+			}
+			r.ExistingUID = uid(old)
+		} else if err != Missing {
+			return Review{}, err
+		}
+	}
 	return r, nil
 }
 func (s *Service) prepare(ctx context.Context, p Proposal) (Prepared, error) {
@@ -215,10 +248,14 @@ func (s *Service) submit(kind string) endpoint[Confirmation, Delivery] {
 		if !reflect.DeepEqual(now, r) || time.Now().Unix() >= r.Expires {
 			return Delivery{}, Conflict
 		}
-		if kind == "run" {
-			return s.createRun(ctx, r)
+		switch kind {
+		case "run", "retry":
+			return s.createImmutable(ctx, r)
+		case "reconcile":
+			return s.increment(ctx, r)
+		default:
+			return Delivery{}, Unsupported
 		}
-		return s.increment(ctx, r)
 	}
 }
 func runSpec(r Review) Object {
@@ -266,15 +303,20 @@ func (s *Service) reserve(name string) error {
 	}
 	return nil
 }
-func (s *Service) createRun(ctx context.Context, r Review) (Delivery, error) {
-	n := r.Proposal.RequestName
+func (s *Service) createImmutable(ctx context.Context, r Review) (Delivery, error) {
+	n, resource, spec, matches := r.Proposal.RequestName, runs, runSpec(r), match
+	ledgerKey := n
+	if r.Proposal.Kind == "retry" {
+		n, resource, spec, matches = r.Retry.requestName(), retries, retrySpec(r), retryMatches
+		ledgerKey = "retry/" + n
+	}
 	done := func(o Object, state string) (Delivery, error) {
-		if check(&unstructured.Unstructured{Object: o}, runs, s.Namespace, n) != nil || !match(o, r) {
+		if check(&unstructured.Unstructured{Object: o}, resource, s.Namespace, n) != nil || !matches(o, r) {
 			return Delivery{}, Conflict
 		}
-		return Delivery{OperationInput{"run", n, uid(o), 0}, state}, nil
+		return Delivery{OperationInput{r.Proposal.Kind, n, uid(o), 0}, state}, nil
 	}
-	old, e := s.get(ctx, runs, n)
+	old, e := s.get(ctx, resource, n)
 	if e == nil {
 		if r.ExistingUID != "" && uid(old) != r.ExistingUID {
 			return Delivery{}, Conflict
@@ -287,14 +329,14 @@ func (s *Service) createRun(ctx context.Context, r Review) (Delivery, error) {
 	if r.ExistingUID != "" {
 		return Delivery{}, Conflict
 	}
-	if e := s.reserve(n); e != nil {
+	if e := s.reserve(ledgerKey); e != nil {
 		return Delivery{}, e
 	}
 	if time.Now().Unix() >= r.Expires {
 		return Delivery{}, Conflict
 	}
-	body := Object{"apiVersion": contract, "kind": kinds[runs], "metadata": Object{"name": n, "namespace": s.Namespace}, "spec": runSpec(r)}
-	o, e := s.api.Resource(runs).Namespace(s.Namespace).Create(ctx, &unstructured.Unstructured{Object: body}, metav1.CreateOptions{FieldValidation: "Strict"})
+	body := Object{"apiVersion": contract, "kind": kinds[resource], "metadata": Object{"name": n, "namespace": s.Namespace}, "spec": spec}
+	o, e := s.api.Resource(resource).Namespace(s.Namespace).Create(ctx, &unstructured.Unstructured{Object: body}, metav1.CreateOptions{FieldValidation: "Strict"})
 	if e == nil {
 		return done(o.Object, "Submitted")
 	}
@@ -304,7 +346,7 @@ func (s *Service) createRun(ctx context.Context, r Review) (Delivery, error) {
 	case Missing:
 		return Delivery{}, Unsupported
 	}
-	if existing, e := s.get(ctx, runs, n); e == nil {
+	if existing, e := s.get(ctx, resource, n); e == nil {
 		return done(existing, "ObservedAfterError")
 	}
 	return Delivery{}, UnknownDelivery

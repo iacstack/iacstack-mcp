@@ -121,10 +121,15 @@ func TestKind(t *testing.T) {
 	const target = "local-day2"
 	const reviewer = "stack-lab"
 	grant := stack.Grant{UID: read("stack-uid"), Generation: 1, Reconcile: true, Run: true, Impact: "May update the enrolled local ConfigMap", Overrides: map[string][]string{"instance_id": {"local-a"}, "operation": {"install", "verify"}}}
+	grant.Retry = true
 	ops := &stack.Operations{Client: reviewer, ClientVersion: "1", Ledger: t.TempDir(), Reviewer: base64.StdEncoding.EncodeToString(der), Username: "system:serviceaccount:day2-operations:operator", UserUID: read("uid"), Targets: map[string]stack.Grant{target: grant}}
 	start := func(ns, user, clientName string, opt *stack.Operations) client {
 		t.Helper()
 		profile := stack.Config{Cluster: "kind-lab", Context: "lab", Namespace: ns, WorkflowNamespace: team, Logs: true, Artifacts: []string{"policy-report"}, Operations: opt}
+		// A development pin alone must never unlock retry on the released API.
+		if os.Getenv("STACK_MCP_RETRY_KIND") == "" {
+			profile.RetryContract = candidate
+		}
 		b, _ := json.Marshal(profile)
 		path := filepath.Join(t.TempDir(), "profile.json")
 		if e := os.WriteFile(path, b, 0600); e != nil {

@@ -55,7 +55,10 @@ func review(key string, input io.Reader, tty, output io.Writer) error {
 	for _, v := range strings.Split(string(msg), "\n") {
 		fmt.Fprintln(tty, strconv.QuoteToASCII(v))
 	}
-	if (r.Proposal.Kind != "run" && r.Proposal.Kind != "reconcile") || r.Proposal.Stack != r.Target.Name || r.Target.UID == "" || r.Nonce == "" {
+	if (r.Proposal.Kind != "run" && r.Proposal.Kind != "reconcile" && r.Proposal.Kind != "retry") || r.Proposal.Stack != r.Target.Name || r.Target.UID == "" || r.Nonce == "" {
+		return stack.Invalid
+	}
+	if r.Proposal.Kind == "retry" && (r.Retry == nil || r.Retry.WorkflowUID == "" || r.Retry.WorkflowUID != r.Proposal.ExecutionUID || r.Retry.SnapshotHash == "" || r.Retry.IntentHash == "") {
 		return stack.Invalid
 	}
 	// Fresh local challenge prevents a pasted second line confirming a ticket.
