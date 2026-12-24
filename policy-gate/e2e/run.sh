@@ -4,7 +4,13 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 [[ "$(uname -sm)" == "Linux x86_64" ]]
-sha=726ca866471a3e96a9ed761049dcb647236ac850
+unset GATE_TEST_RELEASE
+case "${1:-source}" in
+  source) sha=726ca866471a3e96a9ed761049dcb647236ac850 ;;
+  official) sha=8f089017af714b4181af9b10e01b05e517fa3ba3
+    export GATE_TEST_RELEASE=v1.2.1 ;;
+  *) exit 2 ;;
+esac
 lab=$(mktemp -d /tmp/gate-mcp-test.XXXXXXXX)
 cleanup() {
   if [[ "$lab" == /tmp/gate-mcp-test.???????? && ! -L "$lab" ]]; then
@@ -25,7 +31,22 @@ else
     tar xz -C "$sourceDir" --strip-components=1
 fi
 echo "Testing IaC Policy Gate CLI from $sha"
-(cd "$sourceDir" && CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/gate" ./cmd/iac-policy-gate)
+if [[ "${GATE_TEST_RELEASE:-}" == v1.2.1 ]]; then
+  (
+    cd "$lab"
+    base=https://github.com/iacstack/iac-policy-gate/releases/download/v1.2.1
+    asset=iac-policy-gate_v1.2.1_linux_amd64.tar.gz
+    curl -4fsSL --retry 3 "$base/SHA256SUMS" -o SHA256SUMS
+    echo 'c37546b8d41b799d4bd63c1c0b62c452780d00edc69921da7917d1337f37681a  SHA256SUMS' | sha256sum -c -
+    curl -4fsSL --retry 3 "$base/$asset" -o "$asset"
+    grep -Fx "bb05d164aa0ddba10ca87cf606fa5820ba69314e0a216da09549b2464de84a1b  $asset" SHA256SUMS | sha256sum -c -
+    tar xzf "$asset" iac-policy-gate
+    echo '459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2  iac-policy-gate' | sha256sum -c -
+    cp iac-policy-gate bin/gate
+  )
+else
+  (cd "$sourceDir" && CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/gate" ./cmd/iac-policy-gate)
+fi
 CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/server" ./cmd/iac-policy-gate-mcp
 sha256sum "$lab/bin/gate" "$lab/bin/server" | cut -d' ' -f1
 

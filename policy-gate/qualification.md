@@ -1,16 +1,17 @@
 # Policy Gate MCP development evidence
 
-**2026-12-24 UTC.** The independent branch `feat/policy-gate-mcp` starts at main `9370e2a500063d0543a63b06beb9ff9d464b9a8a`. The initial implementation and tests are at [cc17df5](https://github.com/iacstack/iacstack-mcp/commit/cc17df568d56e16116470655a39b102fe184eb9d). No Stack source, workflow, PR or deployment is required to build this module.
+**2026-12-24 UTC.** The independent branch `feat/policy-gate-mcp` starts at main `9370e2a500063d0543a63b06beb9ff9d464b9a8a`. The initial implementation and tests are at `cc17df568d56e16116470655a39b102fe184eb9d`. An additional change verifies the public v1.2.1 binary. No Stack source, workflow, PR or deployment is required to build this module.
 
 | Contract | Result |
 | --- | --- |
 | [Gate PR #14](https://github.com/iacstack/iac-policy-gate/pull/14) · `726ca866471a3e96a9ed761049dcb647236ac850` | Built from the pinned archive with Go 1.27.5 on Linux amd64. Reports `dev`. Local executable SHA-256 `bff4c373c92dcd5146667f9091c5e9e1cace36e5aa22e1366ffcea6540f1eb47`. |
+| [Gate v1.2.1 official Linux amd64](https://github.com/iacstack/iac-policy-gate/releases/tag/v1.2.1) · `8f089017af714b4181af9b10e01b05e517fa3ba3` | Downloaded the public archive, checked SHA256SUMS, archive SHA-256 `bb05d164aa0ddba10ca87cf606fa5820ba69314e0a216da09549b2464de84a1b` and executable `sha256:459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2`. Verified CLI version v1.2.1 and identical product source, modules, test data, packs and deployment fixtures for the tested paths. |
 | Earlier Gate versions | Unsupported. The session test supplied an unsupported version selector. No claim of running these binaries. |
 | v1.2.0 | [Packaging stopped before publication](https://github.com/iacstack/iac-policy-gate/actions/runs/51506959540). The tag is not treated as an official downloadable binary. See the [Gate changelog](https://github.com/iacstack/iac-policy-gate/blob/8f089017af714b4181af9b10e01b05e517fa3ba3/CHANGELOG.md) and [revalidation criteria](ROADMAP.md#binary-revalidation). |
 
 ## Local results
 
-Run the following inside `policy-gate`. The separate e2e command uses Bash, curl, GNU tar, sha256sum, Terraform 1.17.2, OpenTofu 1.13.13, Python 3 and jsonschema. It builds the external CLI from a pinned source archive, runs a fresh server over MCP 2025-11-25 stdio and checks each exported file with the checksum-pinned OASIS SARIF schema. CI installs the pinned plan generators, runs the Go race detector and repeats the real CLI suite. No plan or sidecar is uploaded.
+Run the following inside `policy-gate`. The separate e2e command uses Bash, curl, GNU tar, sha256sum, Terraform 1.17.2, OpenTofu 1.13.13, Python 3 and jsonschema. It builds the original development CLI or verifies and extracts the official v1.2.1 executable, runs a fresh server over MCP 2025-11-25 stdio and checks each exported file with the checksum-pinned OASIS SARIF schema. CI installs the pinned plan generators, runs the Go race detector and repeats the real CLI suite. No plan or sidecar is uploaded.
 
 ```sh
 go mod verify
@@ -18,17 +19,19 @@ go mod tidy -diff
 go vet ./...
 go test -count=1 ./...
 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
-bash e2e/run.sh
+bash e2e/run.sh source
+bash e2e/run.sh official
 ```
 
 | Suite | Pass | Fail | Skip | Evidence |
 | --- | ---: | ---: | ---: | --- |
 | Module unit tests | 7 | 0 | 1 | The only skip in ordinary go test was the separately gated stdio suite. Tested path boundaries, symlinks, invalid pack pins, private text filtering, process bounds, inconsistent reports and review expiry. |
-| Real stdio subtests | 23 | 0 | 0 | Official Go SDK 1.9.1, actual CLI and server processes, independent CLI comparison and private data markers. |
-| SARIF 2.1.0 export | 17 | 0 | 0 | Each successful evaluation case exported once. All 17 sanitized files validated locally. A repeated export and a symlink destination were refused. |
+| Real stdio with source CLI | 23 | 0 | 0 | 3.227 s. Direct CLI and MCP parity at the pinned Gate PR commit. |
+| Real stdio with official v1.2.1 | 23 | 0 | 0 | 3.198 s. Official Go SDK 1.9.1, actual CLI and server processes, independent CLI comparison and private data markers. |
+| SARIF 2.1.0 exports per CLI | 17 | 0 | 0 | Each successful evaluation case exported once. All 34 sanitized files across the two runs validated locally. A repeated export and a symlink destination were refused. |
 | Stack regression | 15 | 0 | 2 | Independent archive of `5b46a93d1f807ec2f754c8e675868dbb28abbc88`. Ordinary Go tests only. The two Kind suites remained gated. |
 
-These rows count different units and should not be added. Local module verification, gofmt, vet and govulncheck passed. The pinned source-built CLI was also scanned in binary mode. The installation walkthrough and the terminal client were exercised separately. A test uncovered a Go string-write fast path around the output cap. Restricting the writer to a single bounded interface fixed it and both copy paths now have regression tests.
+These rows count different units and should not be added. Local module verification, gofmt, vet, ordinary tests with the race detector and govulncheck passed. Both Gate executables were also scanned in binary mode. The two CLI suites used the same local MCP binary with SHA-256 `ab803e953778b03e63cafb520e472bd39a16a587d5c21cbc178a663f9aa20c84`. This hash describes the local builds only. The installation walkthrough and the terminal client were exercised separately. A test uncovered a Go string-write fast path around the output cap. Restricting the writer to a single bounded interface fixed it and both copy paths now have regression tests.
 
 ## Scenario interpretation
 

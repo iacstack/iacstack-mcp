@@ -42,7 +42,7 @@ type Page struct {
 }
 
 func (s *Service) list(_ context.Context, _ Empty) (List, error) {
-	if s.cap.Status != "Development" {
+	if s.cap.Status == "Unsupported" {
 		return List{}, unsupported
 	}
 	v := List{}
@@ -122,7 +122,7 @@ func (s *Service) Server() *mcp.Server {
 		}
 	})
 	add(m, "capabilities", "Inspect the local CLI contract and enabled capabilities.", true, func(context.Context, Empty) (Capabilities, error) { return s.cap, nil })
-	if s.cap.Status != "Development" {
+	if s.cap.Status == "Unsupported" {
 		return m
 	}
 	add(m, "list_profiles", "List authorized profiles, rules, pack versions, digests and input IDs.", true, s.list)

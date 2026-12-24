@@ -209,6 +209,11 @@ func TestStdio(t *testing.T) {
 		t.Skip("run bash e2e/run.sh for the isolated external CLI suite")
 	}
 	c := setup(t, lab, root)
+	status, version := "Development", "dev"
+	if os.Getenv("GATE_TEST_RELEASE") == "v1.2.1" {
+		c.Contract = gate.ReleaseContract
+		status, version = "Verified", "v1.2.1"
+	}
 	s := connect(t, lab, c)
 	t.Run("discovery", func(t *testing.T) {
 		want := []string{"capabilities", "describe_rule", "evaluate_iam", "evaluate_plan", "explain_findings", "export_sarif", "list_profiles"}
@@ -216,7 +221,7 @@ func TestStdio(t *testing.T) {
 			t.Fatal("unexpected tools")
 		}
 		caps := s.call(t, "capabilities", object{}, false)
-		if caps["status"] != "Development" || caps["supportedContract"] != gate.Contract || caps["exportSARIF"] != true {
+		if caps["status"] != status || caps["cliVersion"] != version || caps["supportedContract"] != c.Contract || caps["exportSARIF"] != true {
 			t.Fatal("capability")
 		}
 		catalog := s.call(t, "list_profiles", object{}, false)

@@ -42,4 +42,6 @@ jobs:
           echo "$RUNNER_TEMP/schema/bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Verify the real Gate CLI over stdio with local plans and SARIF
-        run: bash e2e/run.sh
+        run: |
+          bash e2e/run.sh source
+          bash e2e/run.sh official

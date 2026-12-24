@@ -21,7 +21,7 @@ const Version = "0.1.0-dev"
 
 type Capabilities struct {
 	Version  string `json:"serverVersion"`
-	Contract string `json:"supportedContract"`
+	Contract string `json:"supportedContract,omitempty"`
 	Status   string `json:"status"`
 	CLI      string `json:"cliVersion,omitempty"`
 	Plan     bool   `json:"evaluatePlan"`
@@ -53,9 +53,12 @@ func New(ctx context.Context, c Config) (*Service, error) {
 	if e := c.validate(); e != nil {
 		return nil, e
 	}
-	s := &Service{cfg: c, cap: Capabilities{Version: Version, Contract: Contract, MaxInput: maxInput, Status: "Unsupported"}, profiles: map[string]*enrollment{}, busy: make(chan struct{}, 1), reviews: map[string]*review{}}
-	if c.Contract != Contract {
+	s := &Service{cfg: c, cap: Capabilities{Version: Version, MaxInput: maxInput, Status: "Unsupported"}, profiles: map[string]*enrollment{}, busy: make(chan struct{}, 1), reviews: map[string]*review{}}
+	if c.Contract != Contract && c.Contract != ReleaseContract {
 		return s, nil
+	}
+	if c.Contract == ReleaseContract && c.BinaryDigest != releaseDigest {
+		return nil, stale
 	}
 	dir, e := os.MkdirTemp("/tmp", "policy-gate-mcp-*")
 	if e != nil {
@@ -82,11 +85,15 @@ func (s *Service) initialize(ctx context.Context) error {
 	if os.WriteFile(filepath.Join(s.dir, "gate"), bin, 0500) != nil {
 		return unavailable
 	}
+	want, status := "dev", "Development"
+	if s.cfg.Contract == ReleaseContract {
+		want, status = "v1.2.1", "Verified"
+	}
 	version, _, exit, e := s.command(ctx, s.dir, "--version")
-	if e != nil || exit != 0 || strings.TrimSpace(string(version)) != "dev" {
+	if e != nil || exit != 0 || strings.TrimSpace(string(version)) != want {
 		return nil
 	}
-	s.cap.CLI = "dev"
+	s.cap.CLI = want
 	out, help, exit, e := s.command(ctx, s.dir, "--help")
 	if e != nil || exit != 0 {
 		return nil
@@ -129,7 +136,8 @@ func (s *Service) initialize(ctx context.Context) error {
 		}
 		s.cap.SARIF = true
 	}
-	s.cap.Status = "Development"
+	s.cap.Status = status
+	s.cap.Contract = s.cfg.Contract
 	return nil
 }
 

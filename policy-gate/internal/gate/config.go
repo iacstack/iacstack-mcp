@@ -20,9 +20,11 @@ import (
 )
 
 const (
-	Contract  = "726ca866471a3e96a9ed761049dcb647236ac850"
-	maxInput  = 8 << 20
-	maxReport = 4 << 20
+	Contract        = "726ca866471a3e96a9ed761049dcb647236ac850"
+	ReleaseContract = "8f089017af714b4181af9b10e01b05e517fa3ba3"
+	releaseDigest   = "sha256:459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2"
+	maxInput        = 8 << 20
+	maxReport       = 4 << 20
 )
 
 var (
