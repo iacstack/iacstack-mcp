@@ -10,5 +10,6 @@ These retrospective records document established product design decisions as of 
 | [0004](0004-retry-capability.md) | Accepted | Retry is a gated controller capability |
 | [0005](0005-deterministic-policy-review.md) | Accepted | Local deterministic policy review and sanitized evidence |
 | [0006](0006-release-evidence.md) | Accepted | Shared release with independent qualification and artifacts |
+| [0007](0007-single-candidate-promotion.md) | Accepted | Promote one immutable Actions candidate without rebuilding |
 
 See [release scope](../../RELEASE.md), [qualification](../../QUALIFICATION.md) and [contract backlog](../../ROADMAP.md) for current evidence and unapproved proposals.

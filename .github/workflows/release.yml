@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the VERSION tag after local qualification and successful main checks
+        description: Promote an existing, exact G2-approved Actions artifact; false only stages after expiry
         type: boolean
         default: false
       reviewed_sha:
@@ -15,6 +15,14 @@ on:
         required: false
       approved_checksums_sha256:
         description: SHA-256 of staged SHA256SUMS explicitly approved for publication
+        type: string
+        required: false
+      candidate_run:
+        description: Successful main package workflow run containing the reviewed staged artifact
+        type: string
+        required: false
+      candidate_artifact_id:
+        description: Exact immutable Actions artifact ID approved at G2
         type: string
         required: false
       qualification_run:
@@ -26,6 +34,7 @@ permissions:
   contents: read
 jobs:
   package:
+    if: github.event_name != 'workflow_dispatch' || !inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,6 +47,16 @@ jobs:
           cache-dependency-path: |
             stack/go.sum
             policy-gate/go.sum
+      - name: Check explicitly selected restaging scope
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == iacstack/iacstack-mcp && "$GITHUB_REF" == refs/heads/main && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+          version=$(bash scripts/version.sh print)
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq length) == 0 ]]
       - name: Build independent archives and test actual installations
         run: |
           bash scripts/package.sh "$RUNNER_TEMP/dist"
@@ -47,16 +66,39 @@ jobs:
           for module in stack policy-gate; do
             (cd "$module" && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=readonly -trimpath ./cmd/... ./examples/client)
           done
+      - name: Determine whether this main version is unreleased
+        id: unreleased
+        if: github.repository == 'iacstack/iacstack-mcp' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(bash scripts/version.sh print)
+          count=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq length)
+          [[ "$count" =~ ^[0-9]+$ ]]
+          if [[ "$count" == 0 ]]; then echo 'stage=true' >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.reviewed_sha == github.sha
+        id: bundle
+        if: steps.unreleased.outputs.stage == 'true'
         with:
-          name: mcp-linux-amd64
+          name: mcp-linux-amd64-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
-          retention-days: 2
+          retention-days: 7
+      - name: Report immutable candidate identity for G2
+        if: steps.bundle.outcome == 'success'
+        env:
+          ARTIFACT_ID: ${{ steps.bundle.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.bundle.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ && "$ARTIFACT_DIGEST" =~ ^(sha256:)?[a-f0-9]{64}$ ]]
+          {
+            printf 'Reviewed SHA: `%s`\n\nCandidate run: `%s`\n\nCandidate artifact ID: `%s`\n\nActions artifact SHA-256: `%s`\n\nSHA256SUMS SHA-256: `%s`\n\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$(sha256sum "$RUNNER_TEMP/dist/SHA256SUMS" | cut -d' ' -f1)"
+            cat "$RUNNER_TEMP/dist/SHA256SUMS"
+          } >> "$GITHUB_STEP_SUMMARY"
   publish:
-    needs: package
-    if: github.repository == 'iacstack/iacstack-mcp' && github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && inputs.reviewed_sha == github.sha
+    if: github.repository == 'iacstack/iacstack-mcp' && github.event_name == 'workflow_dispatch' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency: mcp-public-release
@@ -67,10 +109,30 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Verify reviewed run and immutable artifact identity before download
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          CANDIDATE_ARTIFACT: ${{ inputs.candidate_artifact_id }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ && "$CANDIDATE_ARTIFACT" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          [[ "$(gh api "$api/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh api "$api/actions/runs/$CANDIDATE_RUN" > "$RUNNER_TEMP/candidate-run.json"
+          gh api "$api/actions/artifacts/$CANDIDATE_ARTIFACT" > "$RUNNER_TEMP/candidate-artifact.json"
+          python3 -B scripts/release_guard.py candidate "$GITHUB_SHA" "$CANDIDATE_RUN" "$CANDIDATE_ARTIFACT" "$RUNNER_TEMP/candidate-run.json" "$RUNNER_TEMP/candidate-artifact.json"
+          echo "artifact_id=$CANDIDATE_ARTIFACT" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: mcp-linux-amd64
+          artifact-ids: ${{ steps.candidate.outputs.artifact_id }}
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
           path: dist
+          merge-multiple: true
       - name: Require green main checks and verify draft assets before publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,12 +161,34 @@ jobs:
           python3 -B scripts/release_guard.py archives dist "$version"
           (cd dist && sha256sum --strict -c SHA256SUMS)
           assets=(SHA256SUMS "iacstack-mcp_${tag}_linux_amd64.tar.gz" "iac-policy-gate-mcp_${tag}_linux_amd64.tar.gz")
-          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "IaC Stack MCP and IaC Policy Gate MCP $tag" --notes-file notes.md "${assets[@]/#/dist/}"
-          draft=$(gh api "$api/releases" | jq -ce --arg tag "$tag" --arg sha "$GITHUB_SHA" '
-            [.[] | select(.tag_name==$tag and .draft and .target_commitish==$sha and (.assets|length)==3)]
-            | select(length==1) | .[0]')
+          # A retry may resume only the same unpublished draft, with the same accepted bytes.
+          drafts() {
+            gh api --paginate "$api/releases?per_page=100" | jq -sc --arg tag "$tag" '[.[][] | select(.tag_name==$tag)]'
+          }
+          existing=$(drafts)
+          if [[ $(jq length <<<"$existing") == 0 ]]; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "IaC Stack MCP and IaC Policy Gate MCP $tag" --notes-file notes.md
+            existing=$(drafts)
+          fi
+          names=$(python3 -B scripts/release_guard.py draft "$GITHUB_SHA" "$version" notes.md <<<"$existing")
+          # Refuse mismatched existing bytes before uploading anything; no clobber.
           for file in "${assets[@]}"; do
-            id=$(jq -er --arg file "$file" '.assets[] | select(.name==$file) | .id' <<<"$draft")
+            if grep -Fxq "$file" <<<"$names"; then
+              id=$(jq -er --arg file "$file" '.[0].assets[] | select(.name==$file) | .id' <<<"$existing")
+              gh api -H 'Accept: application/octet-stream' "$api/releases/assets/$id" > uploaded
+              cmp "dist/$file" uploaded
+            fi
+          done
+          for file in "${assets[@]}"; do
+            if ! grep -Fxq "$file" <<<"$names"; then
+              gh release upload "$tag" "dist/$file"
+            fi
+          done
+          existing=$(drafts)
+          python3 -B scripts/release_guard.py draft "$GITHUB_SHA" "$version" notes.md <<<"$existing" > uploaded-names
+          [[ $(wc -l < uploaded-names) == 3 ]]
+          for file in "${assets[@]}"; do
+            id=$(jq -er --arg file "$file" '.[0].assets[] | select(.name==$file) | .id' <<<"$existing")
             gh api -H 'Accept: application/octet-stream' "$api/releases/assets/$id" > uploaded
             cmp "dist/$file" uploaded
           done

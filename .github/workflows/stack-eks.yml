@@ -60,11 +60,13 @@ jobs:
           SESSION: ${{ inputs.session }}
           AUTHORIZED_SESSION: ${{ vars.MCP_EKS_AUTHORIZED_SESSION }}
           ENABLED: ${{ vars.MCP_EKS_ENABLED }}
+          ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail
           [[ "$ENABLED" == true && "$GITHUB_REF" == refs/heads/main && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
           [[ "$SESSION" == "$AUTHORIZED_SESSION" && "$SESSION" =~ ^[a-z0-9][a-z0-9-]{2,22}[a-z0-9]$ ]]
-          bash scripts/test-offline.sh
+          # A failed test must never prevent authorized cleanup.
+          if [[ "$ACTION" != down ]]; then bash scripts/test-offline.sh; fi
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
           role-to-assume: ${{ vars.MCP_EKS_ROLE_ARN }}
