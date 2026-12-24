@@ -1,6 +1,7 @@
 """Collect notices for actual linked package trees, including Go vendored packages."""
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -13,6 +14,7 @@ packages = go("list", "-mod=readonly", "-deps", "-json=Dir,Module",
               "./cmd/...", "./examples/client")
 decoder = json.JSONDecoder()
 found = {}
+legal = re.compile(r"(?:LICENSE|LICENCE|NOTICE|COPYING|PATENTS|COPYRIGHT)(?:[.-][a-z0-9.-]+)?", re.I)
 position = 0
 while position < len(packages):
     package, position = decoder.raw_decode(packages, position)
@@ -29,7 +31,7 @@ while position < len(packages):
     files = found.setdefault(name, {})
     while current.is_relative_to(root):
         for file in current.iterdir():
-            if file.name.upper().startswith(("LICENSE", "LICENCE", "NOTICE", "COPYING", "PATENTS", "COPYRIGHT")) and file.is_file():
+            if legal.fullmatch(file.name) and file.suffix.lower() != ".go" and file.is_file():
                 if file.is_symlink():
                     sys.exit("Unexpected license symlink")
                 files[str(file.relative_to(root))] = file
