@@ -6,7 +6,7 @@
 
 Use Linux/amd64, Go 1.27.5 and a separate trusted user environment. The server is an ordinary stdio child process. No listener, remote endpoint, cluster installation, credentials in client JSON, cloud account or checkout of the controller is needed. For a disposable local installation of the product itself, see [Kind qualification](qualification.md).
 
-From a checkout of this repository at the reviewed commit, use the following commands.
+For an installed package, stay in the extracted directory containing `bin`. Check `sha256sum --strict -c BINARIES.sha256` and continue with the read-only profile. Only source builds require Go. For a source build from a reviewed checkout, use the following commands.
 
 ```sh
 cd stack
@@ -140,7 +140,7 @@ Delegated retry requires the separate [development profile and confirmation flow
 
 ## Uso local em português
 
-Compile os três binários com os comandos do início do guia. Configure o perfil de leitura com cluster lógico, contexto explícito e namespace permitido. O kubeconfig estático deve ficar separado do JSON do cliente. Abra o **stack-console** com caminhos absolutos ou registre o servidor stdio em um cliente MCP. O console recebe um JSON por linha e mantém a sessão até Ctrl-D.
+No pacote extraído, execute `sha256sum --strict -c BINARIES.sha256` e use o diretório que contém `bin`. Para compilar a partir do código, use os comandos do início do guia. Configure o perfil de leitura com cluster lógico, contexto explícito e namespace permitido. O kubeconfig estático deve ficar separado do JSON do cliente. Abra o **stack-console** com caminhos absolutos ou registre o servidor stdio em um cliente MCP. O console recebe um JSON por linha e mantém a sessão até Ctrl-D.
 
 - “Quais stacks têm drift pendente ou aguardam aprovação humana?” Consulte list_stacks separadamente com state igual a drift e approval. Siga next com os mesmos filtros, inclusive quando a página vier vazia.
 - “Por que o Ansible está aguardando?” Consulte get_stack_dependencies para ansible e confira a condição atual de ec2 e network. Em uma visão parcial, não deduza nomes, vínculos ou sucesso. Uma correção declarativa segue o fluxo normal de revisão no Git.

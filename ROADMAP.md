@@ -24,7 +24,7 @@ These are proposals for review. No controller, CLI, policy engine, CRD or releas
 
 **Motivation, value and proposal.** Support incident review with an optional bounded, redacted attempt index carrying immutable UIDs, trigger provenance, timestamps, typed policy profile/digest and authorized evidence references.
 
-**Alternative, impact and risk.** Show retained request records, latest slot receipt and current attempt only. Keep the new view additive and separately authorized. Cross-tenant disclosure, retention cost and stale attribution require explicit limits. Local Policy Gate evaluation remains outside this integration.
+**Alternative, impact and risk.** Show retained request records, latest slot receipt and current attempt only. Keep the new view additive and separately authorized. Cross-tenant disclosure, retention cost and stale attribution require explicit limits. Local Policy Gate evaluation is confined to its independent server.
 
 ## 4. Explain blocked completion and runner capability
 

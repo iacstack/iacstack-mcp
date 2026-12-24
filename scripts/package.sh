@@ -30,7 +30,7 @@ for module in stack policy-gate; do
   name="${server}_${version}_linux_amd64"
   stage="$work/$name"
   mkdir -p "$stage/bin" "$stage/$module"
-  cp LICENSE "$stage/"
+  cp LICENSE RELEASE.md "$stage/"
   cp "$module/README.md" "$stage/$module/"
   if [[ $module == stack ]]; then
     cp -R docs "$stage/"

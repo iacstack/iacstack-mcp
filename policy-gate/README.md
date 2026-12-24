@@ -1,12 +1,12 @@
 # IaC Policy Gate MCP
 
-A standalone Go server for local review over stdio. It calls the official [Policy Gate v1.2.1 CLI](https://github.com/iacstack/iac-policy-gate/releases/tag/v1.2.1) or the [pinned development build](https://github.com/iacstack/iac-policy-gate/tree/726ca866471a3e96a9ed761049dcb647236ac850) via the [schema 1 contract](https://github.com/iacstack/iac-policy-gate/blob/8f089017af714b4181af9b10e01b05e517fa3ba3/docs/feedback-and-packs.md). This MCP is a development build. The Stack MCP, Kubernetes and cloud credentials are unnecessary. There is no network listener, registry installation or deployment action.
+A standalone Go server for local review over stdio. It calls the official [Policy Gate v1.2.1 CLI](https://github.com/iacstack/iac-policy-gate/releases/tag/v1.2.1) or the [pinned development build](https://github.com/iacstack/iac-policy-gate/tree/726ca866471a3e96a9ed761049dcb647236ac850) via the [schema 1 contract](https://github.com/iacstack/iac-policy-gate/blob/8f089017af714b4181af9b10e01b05e517fa3ba3/docs/feedback-and-packs.md). The Stack MCP, Kubernetes and cloud credentials are unnecessary. There is no network listener, registry installation or deployment action.
 
 [Português](#guia-em-português) · [Security and configuration](security.md) · [Test evidence](qualification.md) · [Roadmap](ROADMAP.md) · [Apache 2.0](../LICENSE) · [Notice](NOTICE)
 
 ## Local installation
 
-Use Linux amd64, a kernel supporting openat2, an executable private workspace under /tmp, Go 1.27.5, curl, GNU tar, sha256sum and jq. The test client and server use github.com/modelcontextprotocol/go-sdk v1.9.1 and MCP 2025-11-25. Build the MCP from this directory. No plan generator is needed to run it.
+Use Linux amd64, a kernel supporting openat2, an executable private workspace under /tmp, Go 1.27.5, curl, GNU tar, sha256sum and jq. The test client and server use github.com/modelcontextprotocol/go-sdk v1.9.1 and MCP 2025-11-25. For source builds, run the commands from the policy-gate module. With an extracted MCP archive, enter its policy-gate directory. The example reuses the packaged executables without requiring Go. No plan generator is needed to run it.
 
 ### Official Gate v1.2.1
 
@@ -32,9 +32,14 @@ asset=iac-policy-gate_v1.2.1_linux_amd64.tar.gz
 )
 curl -fsSL --retry 3 "https://codeload.github.com/iacstack/iac-policy-gate/tar.gz/$rev" -o "$lab/source.tgz"
 tar xzf "$lab/source.tgz" -C "$lab/source" --strip-components=1
-go mod verify
-CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/" ./cmd/...
-CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/gate-console" ./examples/client
+if [ -f ../BINARIES.sha256 ] && [ ! -f go.mod ]; then
+  (cd .. && sha256sum --strict -c BINARIES.sha256)
+  cp ../bin/iac-policy-gate-mcp ../bin/gate-console "$lab/bin/"
+else
+  go mod verify
+  CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -o "$lab/bin/" ./cmd/...
+  CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -o "$lab/bin/gate-console" ./examples/client
+fi
 jq --arg rev "$rev" --arg base "$lab" \
   '.contract=$rev | .inputRoot=($base+"/source") | .policyRoot=.inputRoot |
    .binary=($base+"/release/iac-policy-gate") | .exportRoot=($base+"/out") |
@@ -112,7 +117,7 @@ For an MCP host with a local `mcpServers` convention, use equivalent absolute pa
 
 ## Guia em português
 
-Use Linux amd64 com openat2, Go 1.27.5 e diretório privado executável em /tmp. Entre em `policy-gate` e execute os comandos da instalação acima. O primeiro bloco verifica o SHA256SUMS e o arquivo oficial da v1.2.1, compila o servidor e abre um cliente Go. O exemplo usa apenas dados sintéticos. Não é preciso instalar o Stack MCP, Kubernetes, Terraform, OpenTofu nem configurar credenciais de nuvem para usar o servidor.
+Use Linux amd64 com openat2 e diretório privado executável em /tmp. O pacote do MCP já contém o servidor e o console. A compilação a partir do código requer Go 1.27.5. Entre em `policy-gate` e execute os comandos da instalação acima. O primeiro bloco verifica o SHA256SUMS e o arquivo oficial da v1.2.1, usa os binários do pacote ou compila o servidor e abre um cliente Go. O exemplo usa apenas dados sintéticos. Não é preciso instalar o Stack MCP, Kubernetes, Terraform, OpenTofu nem configurar credenciais de nuvem para usar o servidor.
 
 A [comparação com a versão de desenvolvimento](#optional-source-comparison) é opcional. Confira `cliVersion` e `status` em `capabilities`. O perfil oficial exige `v1.2.1` e retorna `Verified`. A tag v1.2.0 ficou sem binário publicado.
 

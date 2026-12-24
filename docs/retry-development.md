@@ -4,6 +4,8 @@
 
 ## English
 
+For combined qualification the [controller pin](https://github.com/iacstack/iac-stack-controller/tree/af0d649836f501a9d2e931a20eec309da84dc689) is `af0d649836f501a9d2e931a20eec309da84dc689`. The earlier development evidence below remains specific to its commits.
+
 This is the Stack MCP side of [RFC-006](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/rfc-006-mcp-integration.md). The [controller development record](https://github.com/iacstack/iac-stack-controller/blob/e03f491759348a8197b8ed1e5402ab857369ef55/docs/design/rfc-005-007-development.md), [immutable resource](https://github.com/iacstack/iac-stack-controller/blob/e03f491759348a8197b8ed1e5402ab857369ef55/config/crd/retry-request.yaml), [CLI](https://github.com/iacstack/iac-stack-controller/blob/e03f491759348a8197b8ed1e5402ab857369ef55/internal/cli/retry.go) and [controller predicate](https://github.com/iacstack/iac-stack-controller/blob/e03f491759348a8197b8ed1e5402ab857369ef55/internal/controller/retry.go) define the development behavior. RFC text alone enables nothing. The MCP module imports no controller internals.
 
 | Verified installation | Retry behavior |
@@ -11,6 +13,7 @@ This is the Stack MCP side of [RFC-006](https://github.com/iacstack/iac-stack-co
 | Controller v0.5.0, no pin, unknown pin, insufficient discovery | `manualRetry=Unsupported`. No retry tool. Never use the legacy annotation or a replacement RunRequest. |
 | `39539fc45fab413bbf6b64b2ef5909c80e5d18f1` | First development contract. A finish time, identified Workflow and explicit eligibility are required. It predates the closure field. |
 | `e03f491759348a8197b8ed1e5402ab857369ef55` | Same wire spec. The previous execution must also report `closure=Confirmed`. A rejection before reservation reports `NotStarted`. |
+| `af0d649836f501a9d2e931a20eec309da84dc689` | Joint candidate. Requires the same confirmed closure, caller-independent snapshot and UID-bound receipt. No automatic compatibility with future versions. |
 
 An operator verifies the actual controller, CRDs, CLI and runner out of band. The configured SHA selects a compatible contract. Discovery checks the served namespaced resource, kind and verbs. It cannot attest the installed binary. On a supported installation `ReadOnly` allows named reads subject to RBAC. `Development` means that the matching client and grant passed the initial identity and create checks. Preparation and submission each check live access again. A capability is never authorization for a target.
 
@@ -23,7 +26,7 @@ Use the [local console and separate reviewer](local.md#optional-operations), MCP
   "cluster":"lab",
   "context":"lab",
   "namespace":"retry-lab",
-  "retryContract":"e03f491759348a8197b8ed1e5402ab857369ef55",
+  "retryContract":"af0d649836f501a9d2e931a20eec309da84dc689",
   "operations":{
     "client":"stack-console",
     "clientVersion":"1",
@@ -107,4 +110,4 @@ An early helper image prevented non-root execution and interrupted Day-2 setup a
 - Freeze all three candidate SHAs together and verify green checks. If the controller changes, compare the CRD, CLI snapshot encoding, origin, closure, rejection and evidence semantics before changing the pin. Rerun the affected Kind paths on the agreed SHA.
 - Confirm identity separation, namespace admission or isolation, reviewer custody, persistent ledger and revocation in the integrated client. Leave unverified clients read-only.
 - Require one new attempt per eligible failure, unchanged original request, no submission on denial or uncertainty, no evidence from other attempts or tenants, and CLI parity for the agreed status fields.
-- Verify the final capabilities contract independently. The MCP discovery result does not rely on proposed RFC-008 or new runner capability fields. Persistent history and Policy Gate MCP remain out of scope. Promotion requires the coordinated decision.
+- Verify the final capabilities contract independently. The MCP discovery result does not rely on proposed RFC-008 or new runner capability fields. Persistent history stays outside the Stack server. The independent Policy Gate server has its own qualification.
