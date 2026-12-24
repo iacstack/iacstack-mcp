@@ -1,0 +1,28 @@
+name: Stack
+on:
+  pull_request:
+    paths: ['stack/**', '.github/workflows/stack.yml', 'docs/**', 'README.md']
+  push:
+    branches: [main]
+    paths: ['stack/**', '.github/workflows/stack.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: stack
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: stack/go.sum
+      - run: go mod verify && go mod tidy -diff
+      - run: test -z "$(gofmt -l .)" && go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/iacstack-mcp" ./cmd/iacstack-mcp

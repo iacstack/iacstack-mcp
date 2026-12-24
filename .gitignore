@@ -1,0 +1,6 @@
+/stack/iacstack-mcp
+/stack/bin/
+*.kubeconfig
+*.key
+*.test
+*.out
