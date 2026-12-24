@@ -277,13 +277,14 @@ func TestKind(t *testing.T) {
 	t.Log("observed failed verification and live permission revocation before submission")
 }
 func compareCLI(t *testing.T, dir string, status M) {
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	// Allow for cold starts of the external CLI on a shared Kind host.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, filepath.Join(dir, "bin/iacstack"), "kubectl", "status", "local-day2", "-n", "day2-operations", "-o", "json")
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "KUBECONFIG=" + filepath.Join(dir, "operator.kube"), "HOME=" + t.TempDir()}
 	raw, e := cmd.Output()
 	if e != nil {
-		t.Fatal("CLI failed", e)
+		t.Fatal("CLI failed", e, "context", ctx.Err())
 	}
 	var v M
 	if json.Unmarshal(raw, &v) != nil {

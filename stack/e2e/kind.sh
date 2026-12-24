@@ -3,7 +3,11 @@
 # kubeconfig, release, global Docker configuration or cloud account is used.
 set -euo pipefail
 umask 077
-case "${1:-released}" in released|candidate) lane="${1:-released}" ;; *) exit 2 ;; esac
+case "${1:-released}" in
+  released|candidate) lane="${1:-released}" ;;
+  candidate-day2) lane=candidate ;;
+  *) exit 2 ;;
+esac
 unset STACK_MCP_RETRY_KIND
 cd "$(dirname "$0")/.."
 [[ "$(uname -sm)" == "Linux x86_64" ]]
@@ -79,7 +83,7 @@ hc install iacstack-controller "$chart" "${settings[@]}" -n platform-system \
 kc create -f "$LAB/stack.yaml"
 kc -n day2-operations wait --for=condition=Idle iacstack/local-day2 --timeout=90s
 source e2e/fixtures.sh
-if [[ "$lane" == candidate ]]; then
+if [[ "$lane" == candidate && "${1:-}" != candidate-day2 ]]; then
   export STACK_MCP_RETRY_KIND="$LAB" PROBE_IMAGE="$image"
   source e2e/retry-fixtures.sh
   selected='^Test(Kind|RetryKind)$'
