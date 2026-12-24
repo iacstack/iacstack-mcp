@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Run in a clean checkout. The destination must be new and outside the source tree.
+set -euo pipefail
+umask 022
+cd "$(dirname "$0")/.."
+root=$PWD
+version=v0.1.0
+[[ $# == 1 && "$1" = /* && ! -e "$1" && "$1" != "$root"/* ]]
+[[ $(uname -sm) == 'Linux x86_64' ]]
+export GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 GOWORK=off GOFLAGS="" GOEXPERIMENT=""
+[[ $(go env GOVERSION) == go1.27.5 ]]
+[[ -z $(git status --porcelain --untracked-files=normal) ]]
+rev=$(git rev-parse --verify HEAD)
+mkdir "$1"
+dist=$(realpath "$1")
+work=$(mktemp -d /tmp/mcp-package.XXXXXXXX)
+cleanup() {
+  if [[ "$work" == /tmp/mcp-package.???????? && ! -L "$work" ]]; then rm -rf -- "$work"; fi
+}
+trap cleanup EXIT
+# Stage exclusively from tracked files at the specified revision.
+mkdir "$work/src"
+git archive "$rev" | tar xf - -C "$work/src"
+cd "$work/src"
+for module in stack policy-gate; do
+  case $module in
+    stack) server=iacstack-mcp; console=stack-console ;;
+    policy-gate) server=iac-policy-gate-mcp; console=gate-console ;;
+  esac
+  name="${server}_${version}_linux_amd64"
+  stage="$work/$name"
+  mkdir -p "$stage/bin" "$stage/$module"
+  cp LICENSE "$stage/"
+  cp "$module/README.md" "$stage/$module/"
+  if [[ $module == stack ]]; then
+    cp -R docs "$stage/"
+    cp ROADMAP.md "$stage/"
+  else
+    cp policy-gate/{NOTICE,security.md,qualification.md,ROADMAP.md,evidence.txt} "$stage/policy-gate/"
+    mkdir "$stage/policy-gate/examples"
+    cp policy-gate/examples/profile.json "$stage/policy-gate/examples/"
+  fi
+  printf 'server=%s\nversion=%s\ncommit=%s\nplatform=linux/amd64\n' "$server" "$version" "$rev" > "$stage/BUILD"
+  (
+    cd "$module"
+    go mod verify
+    go build -mod=readonly -buildvcs=false -trimpath -o "$stage/bin/" ./cmd/...
+    go build -mod=readonly -buildvcs=false -trimpath -o "$stage/bin/$console" ./examples/client
+    python3 ../scripts/notices.py "$stage/THIRD_PARTY_NOTICES.txt"
+  )
+  (
+    cd "$stage"
+    sha256sum bin/* | tee BINARIES.sha256
+    find . -type d -exec chmod 0755 {} +
+    find . -type f -exec chmod 0644 {} +
+    chmod 0755 bin/*
+  )
+  LC_ALL=C tar --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+    -C "$work" -cf - "$name" | gzip -n > "$dist/$name.tar.gz"
+done
+(cd "$dist" && sha256sum ./*.tar.gz | sed 's|  \./|  |' > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
