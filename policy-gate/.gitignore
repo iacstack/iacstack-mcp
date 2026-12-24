@@ -1,0 +1,7 @@
+/bin/
+/iac-policy-gate-mcp
+*.sarif
+*.tfplan
+*.tfstate*
+/profile.local.json
+/.terraform/
