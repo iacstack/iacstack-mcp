@@ -1,0 +1,63 @@
+name: Stack Kind qualification
+run-name: Stack Kind ${{ inputs.lane }} ${{ inputs.reviewed_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: Explicit released or development fixture
+        type: choice
+        options: [released, candidate, candidate-day2]
+        required: true
+        default: released
+      reviewed_sha:
+        description: Full source SHA of this revision (not controller SHA)
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: stack/go.sum
+      - name: Verify scope and toolchain
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          LANE: ${{ inputs.lane }}
+        run: |
+          set -euo pipefail
+          [[ "$REVIEWED_SHA" =~ ^[a-f0-9]{40}$ && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$LANE" == released || "$LANE" == candidate || "$LANE" == candidate-day2 ]]
+          bash scripts/version.sh check
+          bash scripts/test-offline.sh
+          go install sigs.k8s.io/kind@v0.31.0
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          # Verify downloads using upstream release checksums; never use runner's ambient kubeconfig.
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://dl.k8s.io/release/v1.35.0/bin/linux/amd64/kubectl
+          curl -fsSLo kubectl.sha256 https://dl.k8s.io/release/v1.35.0/bin/linux/amd64/kubectl.sha256
+          echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c -
+          curl -fsSLO https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz
+          curl -fsSLo helm.sha256 https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz.sha256
+          echo "$(cat helm.sha256)  helm-v3.19.0-linux-amd64.tar.gz" | sha256sum -c -
+          tar xzf helm-v3.19.0-linux-amd64.tar.gz linux-amd64/helm
+          chmod 0755 kubectl
+          mkdir -p tools
+          mv kubectl linux-amd64/helm tools/
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Run exact pinned qualification (no release, no cloud)
+        env:
+          LANE: ${{ inputs.lane }}
+        run: |
+          set -euo pipefail
+          cd stack
+          go test -race -count=1 ./...
+          bash e2e/kind.sh "$LANE"

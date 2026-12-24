@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-const Version = "0.1.0"
-
 type Reply[T any] struct {
 	Schema     string `json:"schema"`
 	Cluster    string `json:"cluster"`

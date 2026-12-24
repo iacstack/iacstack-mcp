@@ -4,7 +4,8 @@ set -euo pipefail
 umask 022
 cd "$(dirname "$0")/.."
 root=$PWD
-version=v0.1.0
+version="v$(bash scripts/version.sh print)"
+bash scripts/version.sh check
 [[ $# == 1 && "$1" = /* && ! -e "$1" && "$1" != "$root"/* ]]
 [[ $(uname -sm) == 'Linux x86_64' ]]
 export GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 GOWORK=off GOFLAGS="" GOEXPERIMENT=""
@@ -34,6 +35,9 @@ for module in stack policy-gate; do
   cp "$module/README.md" "$stage/$module/"
   if [[ $module == stack ]]; then
     cp -R docs "$stage/"
+    # ADRs describe the repository and link to both modules; keep them in Git.
+    rm -rf "$stage/docs/adr"
+    rm -f "$stage/docs/architecture.md" "$stage/docs/ci-cd.md" "$stage/docs/eks-lab.md"
     cp ROADMAP.md "$stage/"
   else
     cp policy-gate/{NOTICE,security.md,qualification.md,ROADMAP.md,evidence.txt} "$stage/policy-gate/"

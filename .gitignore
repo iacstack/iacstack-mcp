@@ -6,3 +6,4 @@
 *.key
 *.test
 *.out
+/stack/e2e/.eks-lab.*/

@@ -16,8 +16,10 @@ curl -4fsSL --retry 3 "https://codeload.github.com/iacstack/iac-stack-controller
 chmod 755 "$LAB/manager/manager"
 printf 'FROM scratch\nCOPY manager /manager\nUSER 65532\nENTRYPOINT ["/manager"]\n' > "$LAB/manager/Dockerfile"
 controller="$id:manager"
-docker build -q -t "$controller" "$LAB/manager"
+if docker image inspect "$controller" >/dev/null 2>&1; then exit 1; fi
+docker info >/dev/null
 managerBuilt=true
+docker build -q -t "$controller" "$LAB/manager"
 cp "$LAB/bin/iacstack" "$LAB/image/iacstack"
 chmod 755 "$LAB/image/iacstack"
 printf 'FROM %s\nCOPY --chmod=0755 kubectl iacstack /usr/local/bin/\n' "$runner" > "$LAB/image/Dockerfile"
