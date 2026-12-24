@@ -25,20 +25,34 @@ type operator struct {
 }
 
 func (o *operator) Write(b []byte) (int, error) {
-	if p := regexp.MustCompile(`SUBMIT run local-day2 [A-Z2-7]{8}`).Find(b); p != nil {
+	if p := regexp.MustCompile(`SUBMIT (run|retry) local-day2 [A-Z2-7]{8}`).Find(b); p != nil {
 		answer := string(p) + "\n"
 		go io.WriteString(o.in, answer)
 	}
 	return o.Buffer.Write(b)
 }
 func TestInteractiveConfirmation(t *testing.T) {
+	for _, kind := range []string{"run", "retry"} {
+		t.Run(kind, func(t *testing.T) { interactiveConfirmation(t, kind) })
+	}
+}
+func interactiveConfirmation(t *testing.T, kind string) {
 	pub, k, _ := ed25519.GenerateKey(rand.Reader)
 	der, _ := x509.MarshalPKCS8PrivateKey(k)
 	key := filepath.Join(t.TempDir(), "review.key")
 	if err := os.WriteFile(key, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0600); err != nil {
 		t.Fatal(err)
 	}
-	ticket := stack.Review{Contract: "iacstack-mcp/consent/v1", Expires: time.Now().Unix() + 90, Target: stack.Identity{Name: "local-day2", UID: "target"}, Nonce: "unique", Proposal: stack.Proposal{Kind: "run", Stack: "local-day2"}}
+	ticket := stack.Review{Contract: "iacstack-mcp/consent/v1", Expires: time.Now().Unix() + 90, Target: stack.Identity{Name: "local-day2", UID: "target"}, Nonce: "unique", Proposal: stack.Proposal{Kind: kind, Stack: "local-day2"}}
+	if kind == "retry" {
+		ticket.Proposal.ExecutionUID = "old"
+		ticket.Retry = &stack.RetryAttempt{WorkflowUID: "new", IntentHash: "intent", SnapshotHash: "snapshot", Sequence: 2, Attempt: 1}
+		bad := base64.RawURLEncoding.EncodeToString(ticket.Bytes()) + "\n"
+		if err := review(key, bytes.NewBufferString(bad), io.Discard, io.Discard); err != stack.Invalid {
+			t.Fatal("accepted a different execution")
+		}
+		ticket.Retry.WorkflowUID = "old"
+	}
 	line := base64.RawURLEncoding.EncodeToString(ticket.Bytes()) + "\n"
 	var out bytes.Buffer
 	if review(key, bytes.NewBufferString(line+"yes\n"), io.Discard, &out) == nil || out.Len() != 0 {
@@ -61,5 +75,11 @@ func TestInteractiveConfirmation(t *testing.T) {
 	signature, _ := base64.StdEncoding.DecodeString(proof.Signature)
 	if !ed25519.Verify(pub, ticket.Bytes(), signature) {
 		t.Fatal("ticket changed")
+	}
+	if kind == "retry" {
+		ticket.Retry.Attempt++
+		if ed25519.Verify(pub, ticket.Bytes(), signature) || !bytes.Contains(tty.Bytes(), []byte("snapshotHash")) {
+			t.Fatal("incomplete review scope")
+		}
 	}
 }

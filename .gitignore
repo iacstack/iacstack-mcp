@@ -1,5 +1,7 @@
 /stack/iacstack-mcp
 /stack/bin/
+/stack/.kind-lab.*/
+.kube/
 *.kubeconfig
 *.key
 *.test

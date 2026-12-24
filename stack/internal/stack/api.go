@@ -64,10 +64,12 @@ var (
 	runs      = schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "iacstackrunrequests"}
 	workflows = schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "workflows"}
 	pods      = schema.GroupVersionResource{Version: "v1", Resource: "pods"}
-	kinds     = map[schema.GroupVersionResource]string{stacks: "IaCStack", slots: "IaCStackReconcileRequest", runs: "IaCStackRunRequest", workflows: "Workflow", pods: "Pod"}
+	retries   = schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "iacstackretryrequests"}
+	kinds     = map[schema.GroupVersionResource]string{stacks: "IaCStack", slots: "IaCStackReconcileRequest", runs: "IaCStackRunRequest", retries: "IaCStackRetryRequest", workflows: "Workflow", pods: "Pod"}
 )
 
 type Config struct {
+	RetryContract     string      `json:"retryContract,omitempty"`
 	Operations        *Operations `json:"operations,omitempty"`
 	Cluster           string      `json:"cluster"`
 	Context           string      `json:"context"`
