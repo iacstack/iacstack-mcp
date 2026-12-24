@@ -1,0 +1,72 @@
+{
+  "contract": "726ca866471a3e96a9ed761049dcb647236ac850",
+  "binary": "/opt/gate/bin/iac-policy-gate",
+  "binaryDigest": "sha256:REPLACE_WITH_VERIFIED_LOCAL_BINARY_SHA256",
+  "policyRoot": "/opt/gate/source",
+  "inputRoot": "/opt/gate/source",
+  "profiles": {
+    "common": {
+      "config": "policies/common/policy-gate.yaml",
+      "profile": "basic",
+      "contentDigest": "sha256:9e070abcf73f42ab6042bfe29c2be03d1d00d478e3cf03c35c86725a572997af",
+      "packs": {
+        "common": "1.0.0"
+      }
+    },
+    "iam": {
+      "config": "policies/aws/iam/policy-gate.yaml",
+      "profile": "basic",
+      "contentDigest": "sha256:e4c3170147bfe98b5f6bde792e399bdabd2e36e2f6119feb020ef742cfa4a952",
+      "packs": {
+        "aws-iam": "1.0.0"
+      }
+    },
+    "uat": {
+      "config": "policy-gate.yaml",
+      "profile": "basic",
+      "contentDigest": "sha256:7bd0272dd3d2d43a0c99ad69a41012032270585a19b2c105368c2f407a28ff49",
+      "deployPolicy": {
+        "path": "examples/deployment/deploy.rego",
+        "digest": "sha256:e57681d0d34e59dabfb57bbb97a678e94cc551fbf4033fda4e23884cebf3a09b"
+      },
+      "deployContext": {
+        "path": "examples/deployment/uat-apply.json",
+        "digest": "sha256:285b3214534ed5c33d3d9032657adfd5ebbb98a0f3ee01684f6efb67bba37e0b"
+      }
+    }
+  },
+  "inputs": {
+    "review": {
+      "path": "examples/packs/review.plan.json",
+      "kind": "plan",
+      "profiles": [
+        "common",
+        "iam"
+      ],
+      "publicAddresses": [
+        "aws_s3_bucket.data"
+      ]
+    },
+    "identity": {
+      "path": "examples/packs/identity.json",
+      "kind": "identity",
+      "profiles": [
+        "iam"
+      ]
+    },
+    "passing": {
+      "path": "testdata/plan-pass.json",
+      "kind": "plan",
+      "profiles": [
+        "uat"
+      ]
+    },
+    "failing": {
+      "path": "testdata/plan-fail.json",
+      "kind": "plan",
+      "profiles": [
+        "uat"
+      ]
+    }
+  }
+}

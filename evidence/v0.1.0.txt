@@ -1,0 +1,162 @@
+Thu Dec 24 04:48:42 UTC 2026
+
+== combo-candidate.log ==
+aeda4ddddc0462be0a3155a0e8923182c7672d541afb86e727288d61904b6915  iacstack-mcp
+84d3807f89f5ae16f6fac8b54a8c2b967e8ef79e33759125d23ccf3db1794d0f  iacstack-confirm
+Digest: sha256:f59b964617e1a3fa7fab1f2b8647963e02306befbf624f54847bc8cfaf8543a5
+Controller and CLI source af0d649836f501a9d2e931a20eec309da84dc689
+=== RUN   TestKind
+    kind_test.go:171: real dependency hold, paging and partial graph passed
+    kind_test.go:198: recorded Accepted
+    kind_test.go:198: recorded Running
+    kind_test.go:198: recorded Succeeded
+    kind_test.go:286: CLI failed signal: killed
+--- FAIL: TestKind (58.50s)
+=== RUN   TestRetryKind
+=== RUN   TestRetryKind/continuous
+    retry_test.go:140: retry create revoked after signing, Forbidden and original eligible failure preserved
+    retry_test.go:187: recorded Accepted
+    retry_test.go:187: recorded Running
+    retry_test.go:187: recorded Succeeded
+    retry_test.go:205: reader and wrong principal UID denied, competing test signatures, one retry identity, attempt 0 -> 1, sequence 1 -> 2, closure Confirmed
+=== RUN   TestRetryKind/individual
+    retry_test.go:187: recorded Accepted
+    retry_test.go:187: recorded Running
+    retry_test.go:187: recorded Succeeded
+    retry_test.go:205: reader and wrong principal UID denied, competing test signatures, one retry identity, attempt 0 -> 1, sequence 1 -> 2, closure Confirmed
+--- PASS: TestRetryKind (79.21s)
+    --- PASS: TestRetryKind/continuous (42.73s)
+    --- PASS: TestRetryKind/individual (36.48s)
+
+== combo-candidate-day2.log ==
+aeda4ddddc0462be0a3155a0e8923182c7672d541afb86e727288d61904b6915  iacstack-mcp
+84d3807f89f5ae16f6fac8b54a8c2b967e8ef79e33759125d23ccf3db1794d0f  iacstack-confirm
+Digest: sha256:f59b964617e1a3fa7fab1f2b8647963e02306befbf624f54847bc8cfaf8543a5
+Controller and CLI source af0d649836f501a9d2e931a20eec309da84dc689
+=== RUN   TestKind
+    kind_test.go:171: real dependency hold, paging and partial graph passed
+    kind_test.go:184: unsafe retry
+--- FAIL: TestKind (0.24s)
+
+== combo-released.log ==
+aeda4ddddc0462be0a3155a0e8923182c7672d541afb86e727288d61904b6915  iacstack-mcp
+84d3807f89f5ae16f6fac8b54a8c2b967e8ef79e33759125d23ccf3db1794d0f  iacstack-confirm
+Digest: sha256:2efacf12becb21fa56917b9993ed7462dc01453c881211bd3ef8eba0bdd4ff7d
+Digest: sha256:f59b964617e1a3fa7fab1f2b8647963e02306befbf624f54847bc8cfaf8543a5
+Digest: sha256:aa233d5644b4127e0ab9e7256a67f01981cb21dcbf05fcb8734086350be1f84e
+=== RUN   TestKind
+    kind_test.go:171: real dependency hold, paging and partial graph passed
+    kind_test.go:198: recorded Accepted
+    kind_test.go:198: recorded Running
+    kind_test.go:198: recorded Succeeded
+    kind_test.go:227: workflow, steps, artifact metadata and logs RBAC passed
+    kind_test.go:234: recorded Running
+    kind_test.go:234: recorded Succeeded
+    kind_test.go:237: recorded Accepted
+    kind_test.go:237: recorded Running
+    kind_test.go:237: recorded Succeeded
+    kind_test.go:246: two individual runs and one slot increment, stable generation and stale evidence rejection passed
+    kind_test.go:254: recorded Accepted
+    kind_test.go:254: recorded Running
+    kind_test.go:254: recorded Blocked
+    kind_test.go:277: observed failed verification and live permission revocation before submission
+--- PASS: TestKind (118.65s)
+ok  	github.com/iacstack/iacstack-mcp/stack/e2e	118.652s
+
+== combo-candidate-day2-final.log ==
+aeda4ddddc0462be0a3155a0e8923182c7672d541afb86e727288d61904b6915  iacstack-mcp
+84d3807f89f5ae16f6fac8b54a8c2b967e8ef79e33759125d23ccf3db1794d0f  iacstack-confirm
+Digest: sha256:f59b964617e1a3fa7fab1f2b8647963e02306befbf624f54847bc8cfaf8543a5
+Controller and CLI source af0d649836f501a9d2e931a20eec309da84dc689
+=== RUN   TestKind
+    kind_test.go:171: real dependency hold, paging and partial graph passed
+    kind_test.go:198: recorded Accepted
+    kind_test.go:198: recorded Running
+    kind_test.go:198: recorded Succeeded
+    kind_test.go:227: workflow, steps, artifact metadata and logs RBAC passed
+    kind_test.go:234: recorded Running
+    kind_test.go:234: recorded Succeeded
+    kind_test.go:237: recorded Accepted
+    kind_test.go:237: recorded Running
+    kind_test.go:237: recorded Succeeded
+    kind_test.go:246: two individual runs and one slot increment, stable generation and stale evidence rejection passed
+    kind_test.go:254: recorded Accepted
+    kind_test.go:254: recorded Running
+    kind_test.go:254: recorded Blocked
+    kind_test.go:277: observed failed verification and live permission revocation before submission
+--- PASS: TestKind (118.45s)
+ok  	github.com/iacstack/iacstack-mcp/stack/e2e	118.454s
+
+== combo-gate.log ==
+Testing IaC Policy Gate CLI from 8f089017af714b4181af9b10e01b05e517fa3ba3
+SHA256SUMS: OK
+iac-policy-gate_v1.2.1_linux_amd64.tar.gz: OK
+iac-policy-gate: OK
+459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2
+046733e12bdc54877eef113e399fd0e844b888dceb043276268f702f3fa63d8b
+Terraform v1.17.2
+OpenTofu v1.13.13
+--- PASS: TestStdio (4.43s)
+    --- PASS: TestStdio/discovery (0.00s)
+    --- PASS: TestStdio/passing-uat (0.02s)
+    --- PASS: TestStdio/passing-prod (0.02s)
+    --- PASS: TestStdio/failing-uat (0.02s)
+    --- PASS: TestStdio/unknown-uat (0.02s)
+    --- PASS: TestStdio/review-common (0.09s)
+    --- PASS: TestStdio/review-iam (0.14s)
+    --- PASS: TestStdio/review-combined (0.09s)
+    --- PASS: TestStdio/review-fsbp (2.83s)
+    --- PASS: TestStdio/terraform-dev-inputs (0.03s)
+    --- PASS: TestStdio/terraform-offlist-inputs (0.02s)
+    --- PASS: TestStdio/tofu-dev-inputs (0.02s)
+    --- PASS: TestStdio/tofu-offlist-inputs (0.02s)
+    --- PASS: TestStdio/identity-iam (0.11s)
+    --- PASS: TestStdio/trust-iam (0.09s)
+    --- PASS: TestStdio/resource-iam (0.10s)
+    --- PASS: TestStdio/malformed-iam (0.08s)
+    --- PASS: TestStdio/secret-uat (0.02s)
+    --- PASS: TestStdio/state-uat (0.01s)
+    --- PASS: TestStdio/duplicate-iam (0.01s)
+    --- PASS: TestStdio/isolation (0.23s)
+    --- PASS: TestStdio/pins (0.29s)
+    --- PASS: TestStdio/forbidden (0.00s)
+ok  	github.com/iacstack/iacstack-mcp/policy-gate/e2e	4.439s
+OASIS SARIF 2.1.0 validated 17
+
+== policy-gate / go test -race ==
+TestStdio	skip
+TestProfileBoundary	pass
+TestNoSymlinks	pass
+TestPackPins	pass
+TestPrivateFields	pass
+TestReviewLifetime	pass
+TestProcessBounds	pass
+TestPartialReports	pass
+govulncheck v1.11.0: No vulnerabilities found.
+
+== stack / go test -race ==
+TestInteractiveConfirmation	pass
+TestKind	skip
+TestRetryKind	skip
+TestClosureNeedsEvidence	pass
+TestUnavailableAndUnsupported	pass
+TestOverrides	pass
+TestConsentAndDelivery	pass
+TestProjection	pass
+TestRequestStates	pass
+TestGraphIsolation	pass
+TestFleetBounded	pass
+TestEvidence	pass
+TestClient	pass
+TestRetryWireContract	pass
+TestJointRetryClosure	pass
+TestRetryFailClosed	pass
+TestRetryObservation	pass
+TestRetryAmbiguousDelivery	pass
+govulncheck v1.11.0: No vulnerabilities found.
+
+== live-probe / packaged console ==
+{"server":"0.1.0","operations":false,"retry":"Unsupported","visibleNodes":2,"partial":true,"fleet":"Forbidden"}
+
+== live-probe-released / packaged console ==
+{"server":"0.1.0","operations":false,"retry":"Unsupported","visibleNodes":2,"partial":true,"fleet":"Forbidden"}

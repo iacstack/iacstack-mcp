@@ -1,0 +1,102 @@
+Development evidence · 2026-12-24 UTC
+Stack source d4c6d6739008ad2d89ae02cf6dc8876f9ec6b555
+Stack tree c45791bcee980c72e9a4eca59aa9f0b987ac124e
+Controller, chart and CLI e03f491759348a8197b8ed1e5402ab857369ef55
+Kind v0.31.0 · Kubernetes v1.35.0 · Go SDK v1.9.1 · stdio 2025-11-25
+
+Console and CLI observations with the read-only identity
+stack-console reader manualRetry ReadOnly
+individual {'phase': 'Running', 'retryEligible': False, 'closure': 'Active', 'sequence': 1}
+CLI {'phase': 'Running', 'retryEligible': False, 'closure': 'Active', 'sequence': 1}
+stack-console reader manualRetry ReadOnly
+individual {'phase': 'Failed', 'retryEligible': True, 'closure': 'Confirmed', 'sequence': 1}
+CLI {'phase': 'Failed', 'retryEligible': True, 'closure': 'Confirmed', 'sequence': 1}
+
+Filtered test output from the candidate lab
+=== RUN   TestKind
+    kind_test.go:171: real dependency hold, paging and partial graph passed
+    kind_test.go:198: recorded Accepted
+    kind_test.go:198: recorded Running
+    kind_test.go:198: recorded Succeeded
+    kind_test.go:227: workflow, steps, artifact metadata and logs RBAC passed
+    kind_test.go:234: recorded Running
+    kind_test.go:234: recorded Succeeded
+    kind_test.go:237: recorded Accepted
+    kind_test.go:237: recorded Running
+    kind_test.go:237: recorded Succeeded
+    kind_test.go:246: two individual runs and one slot increment, stable generation and stale evidence rejection passed
+    kind_test.go:254: recorded Accepted
+    kind_test.go:254: recorded Running
+    kind_test.go:254: recorded Blocked
+    kind_test.go:277: observed failed verification and live permission revocation before submission
+--- PASS: TestKind (109.79s)
+=== RUN   TestRetryKind
+=== RUN   TestRetryKind/continuous
+    retry_test.go:155: recorded Running
+    retry_test.go:155: recorded Succeeded
+    retry_test.go:173: reader and wrong principal UID denied, competing test signatures, one retry identity, attempt 0 -> 1, sequence 1 -> 2, closure Confirmed
+=== RUN   TestRetryKind/individual
+    retry_test.go:155: recorded Running
+    retry_test.go:155: recorded Succeeded
+    retry_test.go:173: reader and wrong principal UID denied, competing test signatures, one retry identity, attempt 0 -> 1, sequence 1 -> 2, closure Confirmed
+--- PASS: TestRetryKind (63.11s)
+    --- PASS: TestRetryKind/continuous (31.46s)
+    --- PASS: TestRetryKind/individual (31.66s)
+PASS
+ok  	github.com/iacstack/iacstack-mcp/stack/e2e	172.908s
+Deleted nodes: ["iacstack-mcp-v1-krkm90cx-control-plane"]
+
+Last independent Kubernetes sample before teardown
+Columns for RetryRequests are name, phase, reason, closure, sequence, attempt and origin.
+The individual retry was still running at this sample. See the later MCP result above.
+retry-continuous-3580b39c75152ad3-1   Succeeded   NoChanges   Confirmed   2     1     GitOps
+retry-individual-67e304a21ee84e42-1   Running     Running     Active      2     1     RunRequest
+EVENT      PHASE    CLOSURE
+original   Failed   Confirmed
+EXECUTION                       PHASE
+continuous-3580b39c75152ad3-1   Failed
+continuous-3580b39c75152ad3-2   Succeeded
+individual-67e304a21ee84e42-1   Failed
+individual-67e304a21ee84e42-2   Running
+
+Local test events with nested tests included
+The two gated tests skipped here were exercised on Kind above.
+package	test	result
+github.com/iacstack/iacstack-mcp/stack/cmd/iacstack-confirm	TestInteractiveConfirmation/run	pass
+github.com/iacstack/iacstack-mcp/stack/cmd/iacstack-confirm	TestInteractiveConfirmation/retry	pass
+github.com/iacstack/iacstack-mcp/stack/cmd/iacstack-confirm	TestInteractiveConfirmation	pass
+github.com/iacstack/iacstack-mcp/stack/e2e	TestKind	skip
+github.com/iacstack/iacstack-mcp/stack/e2e	TestRetryKind	skip
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestClosureNeedsEvidence	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestUnavailableAndUnsupported	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestOverrides	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestConsentAndDelivery	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestProjection	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRequestStates	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestGraphIsolation	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestFleetBounded	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestEvidence	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestClient	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryWireContract	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/sequence	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/integration	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/invalidContract	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/attempt	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/intentHash	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/approvalState	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/closure	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/phase	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/cancelling	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/runRequest	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/retryEligible	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/finishedAt	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/resolvedSource	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/retryBlockedReason	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/claim	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/observationEndedAt	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/reason	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/acceptedApproval	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed/workflowUID	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryFailClosed	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryObservation	pass
+github.com/iacstack/iacstack-mcp/stack/internal/stack	TestRetryAmbiguousDelivery	pass
