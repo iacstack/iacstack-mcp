@@ -9,12 +9,16 @@ def go(*args):
 
 goroot = Path(go("env", "GOROOT"))
 goversion = go("env", "GOVERSION")
-packages = go("list", "-mod=readonly", "-deps", "-f",
-              "{{.Dir}}\t{{json .Module}}", "./cmd/...", "./examples/client")
+packages = go("list", "-mod=readonly", "-deps", "-json=Dir,Module",
+              "./cmd/...", "./examples/client")
+decoder = json.JSONDecoder()
 found = {}
-for line in packages.splitlines():
-    folder, record = line.split("\t")
-    mod = json.loads(record)
+position = 0
+while position < len(packages):
+    package, position = decoder.raw_decode(packages, position)
+    while position < len(packages) and packages[position].isspace():
+        position += 1
+    folder, mod = package["Dir"], package.get("Module")
     if mod and mod.get("Main"):
         continue
     if mod and (mod.get("Replace") or not mod.get("Version")):
