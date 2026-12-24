@@ -2,13 +2,13 @@
 
 These are proposals for review. No controller, CLI, policy engine, CRD or release change accompanies them.
 
-## 1. Delegable manual retry
+## 1. Qualify the delegated retry release
 
 **Problem and motivation.** The [RFC-005 retry design](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/rfc-005-change-windows.md#9-retry-manual-seguro-e-delegável) describes an administrative annotation in v0.5.0. The [published triggers](https://github.com/iacstack/iac-stack-controller/blob/v0.5.0/docs/reconciliation-triggers.md) do not expose a narrowly delegable request for the original failure. A fresh run loses the original operation identity.
 
-**Value and proposal.** Let an operator request a new attempt for a proven terminal technical failure through an immutable, idempotent retry resource and official CLI. Bind stack, revision, original request, execution, Workflow UID, prior claim outcome and trigger. Recheck eligibility, policy and approvals.
+**Value and proposal.** The controller development branch now has a [RetryRequest CRD](https://github.com/iacstack/iac-stack-controller/blob/e03f491759348a8197b8ed1e5402ab857369ef55/config/crd/retry-request.yaml), CLI and [eligibility checks](https://github.com/iacstack/iac-stack-controller/blob/e03f491759348a8197b8ed1e5402ab857369ef55/internal/controller/retry.go). The [MCP development adapter](docs/retry-development.md) binds the exact failure and uses this resource. Revalidate the immutable spec, snapshot, RBAC, request expiry, controller evidence and conflict semantics against the coordinated final SHA. Consider enabling a documented release profile after joint qualification.
 
-**Alternative, impact and risk.** Keep administrative recovery outside MCP. Expose Unsupported until a versioned contract and negative tests exist. An additive API preserves current clients. Unknown closure, reused authorizations and non-idempotent side effects must remain fail-closed.
+**Alternative, impact and risk.** Keep administrative recovery outside MCP. Keep unverified versions and v0.5.0 Unsupported. An additive API preserves current clients. Unknown closure, reused authorizations and non-idempotent side effects must remain fail-closed.
 
 ## 2. Revision-bound reconciliation and delivery attribution
 
@@ -30,6 +30,6 @@ These are proposals for review. No controller, CLI, policy engine, CRD or releas
 
 **Problem and evidence.** In the v0.5.0 Day-2 negative test, verifying an absent local agent failed at the Workflow level. The request and CLI reported Blocked / InvalidExecutionContract with finishedAt. The [request contract](https://github.com/iacstack/iac-stack-controller/blob/v0.5.0/docs/run-request-api.md) also permits Blocked without known closure. Kubernetes discovery alone does not establish runner claim support.
 
-**Motivation, value and proposal.** An additive public capability view and a typed closure indicator would help clients distinguish a completed block from lost execution. Consider a documented CLI example covering both and a versioned capability for supported operations and runner authorization.
+**Motivation, value and proposal.** Development [closure handling](https://github.com/iacstack/iac-stack-controller/blob/e03f491759348a8197b8ed1e5402ab857369ef55/internal/controller/closure.go) now distinguishes Active, Confirmed and Unknown. A rejected request can also be NotStarted. MCP honors explicit uncertainty. Validate the final controller and CLI for missing Workflow evidence, interrupted observations and capability negotiation. A stable public capability for runner authorization would reduce reliance on installation checks.
 
 **Alternative, impact and risk.** Pin and qualify installations, preserve recorded states, and require finish evidence before reporting terminal blockage. Existing clients can ignore additive fields. A false closure signal could lead to unsafe recovery. Capabilities must never grant permissions.

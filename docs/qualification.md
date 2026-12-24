@@ -25,7 +25,9 @@ The [v0.5.0 release](https://github.com/iacstack/iac-stack-controller/releases/t
 | Controller v0.5.0 | `aa233d5644b4127e0ab9e7256a67f01981cb21dcbf05fcb8734086350be1f84e` |
 | Runner OpenTofu v0.5.0 | `f59b964617e1a3fa7fab1f2b8647963e02306befbf624f54847bc8cfaf8543a5` |
 
-## Observed on 2026-12-24 UTC
+## Original qualification on 2026-12-24 UTC
+
+This historical record covers the v0.5.0 baseline at MCP `a9a918558beda7dbefe7ea59087cf5b921741737`. See the [additional development matrix and joint readiness checks](retry-development.md) for the subsequent compatibility run and the pinned retry tests.
 
 The fresh full-script run of TestKind passed in **119.99 s** (test time, excluding bootstrap). The client used github.com/modelcontextprotocol/go-sdk v1.9.1 with CommandTransport and MCP 2025-11-25 against the compiled process. client-go v0.35.12 accessed the Kubernetes v1.35.0 API. Two restricted service accounts were exercised across graph and day2-operations. The included stack-console also discovered 11 diagnostic tools and read a restricted graph over stdio.
 

@@ -136,6 +136,8 @@ openssl pkey -in reviewer.key -pubout -outform DER | openssl base64 -A
 {"name":"get_operation_result","arguments":{"kind":"reconcile","name":"local-day2","uid":"replace-slot-uid","sequence":1}}
 ```
 
+Delegated retry requires the separate [development profile and confirmation flow](retry-development.md). The v0.5.0 profile above does not enable it.
+
 ## Uso local em português
 
 Compile os três binários com os comandos do início do guia. Configure o perfil de leitura com cluster lógico, contexto explícito e namespace permitido. O kubeconfig estático deve ficar separado do JSON do cliente. Abra o **stack-console** com caminhos absolutos ou registre o servidor stdio em um cliente MCP. O console recebe um JSON por linha e mantém a sessão até Ctrl-D.
@@ -146,4 +148,4 @@ Compile os três binários com os comandos do início do guia. Configure o perfi
 
 Para habilitar operações, use o exemplo de perfil restrito acima. A equipe de plataforma confere os UIDs, a revisão, o escopo de RBAC e os parâmetros não sensíveis. O diretório do registro de idempotência deve existir, ser privado e persistir entre reinícios. Se o agente tiver acesso às credenciais privilegiadas ou à chave do revisor, mantenha apenas leitura.
 
-No console, escolha **um** dos exemplos de prepare_operation. Para reconciliação, copie UID e sequência do slot atual. Para OnDemand, mantenha o mesmo nome do evento. Envie somente data.ticket ao operador, que usa iacstack-confirm em outro ambiente protegido. Confira o destino, o impacto, os parâmetros e as precondições antes de digitar o desafio exibido. Enter recusa. A validade é de dois minutos. Copie apenas nonce e signature para a chamada correspondente na sessão original. Acompanhe data.reference com prazo limitado. Em caso de resposta incerta, consulte o mesmo pedido. Não incremente novamente o slot e não crie outro evento. Retry manual delegável e janelas de remediação estão indisponíveis nesta versão.
+No console, escolha **um** dos exemplos de prepare_operation. Para reconciliação, copie UID e sequência do slot atual. Para OnDemand, mantenha o mesmo nome do evento. Envie somente data.ticket ao operador, que usa iacstack-confirm em outro ambiente protegido. Confira o destino, o impacto, os parâmetros e as precondições antes de digitar o desafio exibido. Enter recusa. A validade é de dois minutos. Copie apenas nonce e signature para a chamada correspondente na sessão original. Acompanhe data.reference com prazo limitado. Em caso de resposta incerta, consulte o mesmo pedido. Não incremente novamente o slot e não crie outro evento. A v0.5.0 não oferece retry manual delegável nem janelas de remediação. O [guia de desenvolvimento](retry-development.md#uso-em-português) mostra a configuração de retry para os commits testados.
