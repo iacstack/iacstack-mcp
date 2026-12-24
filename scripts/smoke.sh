@@ -4,6 +4,8 @@ set -euo pipefail
 umask 077
 dist=$(realpath "$1")
 cd "$(dirname "$0")/.."
+version=$(bash scripts/version.sh print)
+python3 -B scripts/release_guard.py archives "$dist" "$version"
 lab=$(mktemp -d /tmp/mcp-smoke.XXXXXXXX)
 cleanup() {
   if [[ "$lab" == /tmp/mcp-smoke.???????? && ! -L "$lab" ]]; then rm -rf -- "$lab"; fi
@@ -14,13 +16,13 @@ trap cleanup EXIT
   sha256sum --strict -c SHA256SUMS
   [[ $(wc -l < SHA256SUMS) == 2 ]]
   for name in iacstack-mcp iac-policy-gate-mcp; do
-    base="${name}_v0.1.0_linux_amd64"
+    base="${name}_v${version}_linux_amd64"
     grep -Fx "$(sha256sum "$base.tar.gz")" SHA256SUMS
     tar xzf "$base.tar.gz" -C "$lab"
     (cd "$lab/$base" && test -s LICENSE && test -s THIRD_PARTY_NOTICES.txt && sha256sum --strict -c BINARIES.sha256)
   done
 )
-for build in "$lab"/*/BUILD; do grep -Fx "commit=$(git rev-parse HEAD)" "$build"; done
+for build in "$lab"/*/BUILD; do grep -Fx "commit=$(git rev-parse HEAD)" "$build"; grep -Fx "version=v$version" "$build"; done
 if [[ $# == 1 ]]; then
   sha=8f089017af714b4181af9b10e01b05e517fa3ba3
   (
@@ -39,4 +41,4 @@ if [[ $# == 1 ]]; then
   set -- "$dist" "$lab/iac-policy-gate" "$lab/source"
 fi
 [[ $# == 3 && "$2" = /* && "$3" = /* ]]
-timeout 100s python3 -I scripts/smoke.py "$lab" "$2" "$3"
+timeout 100s python3 -I scripts/smoke.py "$lab" "$2" "$3" "$version"

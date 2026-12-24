@@ -1,0 +1,96 @@
+name: Stack EKS qualification (manual)
+run-name: Stack EKS ${{ inputs.action }} ${{ inputs.session }}
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [up, test, down]
+        required: true
+      session:
+        type: string
+        description: Pre-approved unique sandbox session
+        required: true
+      reviewed_sha:
+        type: string
+        description: Exact reviewed workflow SHA
+        required: true
+      expiry:
+        type: string
+        description: UTC expiry (up only, max eight hours)
+      prepare_fixture:
+        description: "Test phase only: prepare a fresh pinned no-op fixture, then stop for independent review"
+        type: boolean
+        default: false
+      fixture_stack:
+        type: string
+        description: Harmless prepared stack (test only)
+      receipt_name:
+        type: string
+        description: Separately authorized request name (test only)
+      receipt_uid:
+        type: string
+        description: Its immutable UID (test only)
+permissions:
+  contents: read
+concurrency:
+  group: stack-mcp-eks-sandbox
+  cancel-in-progress: false
+jobs:
+  sandbox:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.reviewed_sha == github.sha
+    permissions:
+      contents: read
+      id-token: write
+    environment: stack-mcp-eks-sandbox
+    # Restricted ephemeral runner with pre-approved private VPC route and required tools.
+    runs-on: [self-hosted, linux, x64, mcp-eks-sandbox]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: stack/go.sum
+      - name: Check approved scope before assuming role
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          SESSION: ${{ inputs.session }}
+          AUTHORIZED_SESSION: ${{ vars.MCP_EKS_AUTHORIZED_SESSION }}
+          ENABLED: ${{ vars.MCP_EKS_ENABLED }}
+        run: |
+          set -euo pipefail
+          [[ "$ENABLED" == true && "$GITHUB_REF" == refs/heads/main && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$SESSION" == "$AUTHORIZED_SESSION" && "$SESSION" =~ ^[a-z0-9][a-z0-9-]{2,22}[a-z0-9]$ ]]
+          bash scripts/test-offline.sh
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: ${{ vars.MCP_EKS_ROLE_ARN }}
+          aws-region: ${{ vars.MCP_EKS_REGION }}
+          allowed-account-ids: ${{ vars.MCP_EKS_ACCOUNT }}
+          role-duration-seconds: 7200
+      - name: Verify pinned eksctl
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://github.com/eksctl-io/eksctl/releases/download/v0.234.0/eksctl_Linux_amd64.tar.gz
+          echo 'd79a3fb8f60031685b685718d4fcf7ca11cc55f1eb35e441c95a8f4c57c8dae2  eksctl_Linux_amd64.tar.gz' | sha256sum -c -
+          mkdir -p mcp-eks-tools
+          tar xzf eksctl_Linux_amd64.tar.gz -C mcp-eks-tools eksctl
+          echo "$RUNNER_TEMP/mcp-eks-tools" >> "$GITHUB_PATH"
+      - name: Execute one explicitly selected phase
+        env:
+          ACTION: ${{ inputs.action }}
+          SESSION: ${{ inputs.session }}
+          AUTHORIZED_SESSION: ${{ vars.MCP_EKS_AUTHORIZED_SESSION }}
+          SANDBOX_ACCOUNT: ${{ vars.MCP_EKS_ACCOUNT }}
+          SANDBOX_REGION: ${{ vars.MCP_EKS_REGION }}
+          PRIVATE_SUBNETS_JSON: ${{ vars.MCP_EKS_PRIVATE_SUBNETS_JSON }}
+          EXPIRES_AT: ${{ inputs.expiry }}
+          PREPARE_FIXTURE: ${{ inputs.prepare_fixture }}
+          FIXTURE_STACK: ${{ inputs.fixture_stack }}
+          RECEIPT_NAME: ${{ inputs.receipt_name }}
+          RECEIPT_UID: ${{ inputs.receipt_uid }}
+        run: bash stack/e2e/eks.sh

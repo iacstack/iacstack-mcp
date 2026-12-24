@@ -22,20 +22,18 @@ image="$id:day2"
 created=false
 built=false
 managerBuilt=false
-cleanup() {
-  if $created; then kind delete cluster --name "$id" --kubeconfig "$KUBECONFIG"; fi
-  if $built; then docker image rm "$image" >/dev/null; fi
-  if $managerBuilt; then docker image rm "$controller" >/dev/null; fi
-  if [[ "$LAB" == "$PWD"/.kind-lab.???????? && ! -L "$LAB" ]]; then
-    rm -rf -- "$LAB"
-  fi
-}
-trap cleanup EXIT
+source e2e/cleanup.sh
+trap cleanup_kind_lab EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir "$LAB/bin" "$LAB/image"
 CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -o "$LAB/bin/" ./cmd/...
 (cd "$LAB/bin" && sha256sum iacstack-mcp iacstack-confirm)
-kind create cluster --name "$id" --kubeconfig "$KUBECONFIG" --image kindest/node:v1.35.0 --wait 120s
+existing=$(kind get clusters)
+if grep -Fxq "$id" <<<"$existing"; then exit 1; fi
+# A failed create can still leave resources owned by this fresh name.
 created=true
+kind create cluster --name "$id" --kubeconfig "$KUBECONFIG" --image kindest/node:v1.35.0 --wait 120s
 [[ "$(kubectl config current-context)" == "$CONTEXT" ]]
 hc() { helm --kube-context "$CONTEXT" --kubeconfig "$KUBECONFIG" "$@"; }
 kc() { kubectl --context "$CONTEXT" --kubeconfig "$KUBECONFIG" "$@"; }
@@ -72,8 +70,10 @@ docker run --rm --network none --entrypoint cat "$runner" /usr/local/bin/iacstac
 chmod 700 "$LAB/bin/iacstack"
 printf 'FROM %s\nCOPY --chmod=0755 kubectl /usr/local/bin/kubectl\n' "$runner" > "$LAB/image/Dockerfile"
 fi
-docker build -q -t "$image" "$LAB/image"
+if docker image inspect "$image" >/dev/null 2>&1; then exit 1; fi
+docker info >/dev/null
 built=true
+docker build -q -t "$image" "$LAB/image"
 docker run --rm --network none --user 10001 --entrypoint /bin/bash "$image" -ec 'iacstack kubectl run --help >/dev/null && kubectl version --client=true'
 kind load docker-image --name "$id" "$image" "$controller"
 kc create -f "$LAB/setup.yaml"

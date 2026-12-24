@@ -7,9 +7,10 @@ import sys
 
 if not __debug__:
     sys.exit("Assertions required")
-root, cli, source = map(Path, sys.argv[1:])
-stack = root / "iacstack-mcp_v0.1.0_linux_amd64" / "bin"
-gate = root / "iac-policy-gate-mcp_v0.1.0_linux_amd64"
+root, cli, source = map(Path, sys.argv[1:4])
+version = sys.argv[4]
+stack = root / f"iacstack-mcp_v{version}_linux_amd64" / "bin"
+gate = root / f"iac-policy-gate-mcp_v{version}_linux_amd64"
 config = root / "stack.json"
 config.write_text(json.dumps(dict(cluster="lab", context="lab", namespace="graph")))
 # No ambient credentials. This synthetic address must fail discovery.
@@ -26,7 +27,7 @@ out = subprocess.run([stack / "stack-console", "-server", stack / "iacstack-mcp"
                      env=env, input='{"name":"capabilities","arguments":{}}\n',
                      capture_output=True, check=True, text=True, timeout=30)
 cap = json.loads(out.stdout)["data"]
-assert cap["version"] == "0.1.0" and cap["manualRetry"] == "Unsupported"
+assert cap["version"] == version and cap["manualRetry"] == "Unsupported"
 assert cap["operationsConfigured"] is False and cap["discovery"]["status"] == "Unavailable"
 assert "request_run" not in out.stderr and "request_retry" not in out.stderr
 refused = subprocess.run([stack / "iacstack-confirm"], env=env, start_new_session=True,
@@ -52,7 +53,7 @@ with subprocess.Popen([gate / "bin/gate-console", "-server", gate / "bin/iac-pol
         return json.loads(client.stdout.readline())["data"]
 
     cap = call("capabilities")
-    assert cap["serverVersion"] == "0.1.0" and cap["cliVersion"] == "v1.2.1"
+    assert cap["serverVersion"] == version and cap["cliVersion"] == "v1.2.1"
     assert cap["status"] == "Verified" and cap["exportSARIF"]
     assert len(call("list_profiles")["profiles"]) == 3
     for sample, decision in [("passing", "Allow"), ("failing", "Deny")]:
