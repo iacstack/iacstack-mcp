@@ -44,3 +44,24 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(m.verify_stacks(*self.args, []), 0)
         for bad in ({"Tags":[]},{"StackName":n+"-unrelated"}):
             with self.assertRaises(ValueError): m.verify_stacks(*self.args,[{**row, **bad}])
+
+class FixtureTests(unittest.TestCase):
+    def test_scoped_fixture(self):
+        import eks_fixture
+        data = eks_fixture.fixture("test-123","resources")["items"]
+        self.assertTrue(all(x["metadata"]["namespace"] == "mcp-test-123" for x in data))
+        roles = {x["metadata"]["name"]:x["rules"] for x in data if x["kind"]=="Role"}
+        self.assertTrue(all(rule["verbs"]==["get"] and rule["resourceNames"] for rule in roles["mcp-reader"]))
+        self.assertEqual(roles["mcp-operator"][-1]["resources"],["iacstackrunrequests"])
+        self.assertEqual(roles["mcp-operator"][-1]["verbs"],["create"])
+        self.assertTrue(all("secrets" not in rule["resources"] for rr in roles.values() for rule in rr))
+        stack = eks_fixture.fixture("test-123","stack")["spec"]
+        self.assertEqual(stack["reconciliation"]["mode"],"OnDemand")
+        self.assertEqual(stack["allowedOverrides"],{"operation":{"enum":["verify"]}})
+        workflow = next(x for x in data if x["kind"]=="WorkflowTemplate")
+        scripts = [x["script"] for x in workflow["spec"]["templates"] if "script" in x]
+        self.assertTrue(all("@sha256:" in script["image"] for script in scripts))
+        self.assertTrue(all("kubectl " not in script["source"] and "terraform " not in script["source"] for script in scripts))
+        self.assertIn("iacstack result --outcome NoChanges",scripts[-1]["source"])
+        self.assertTrue(eks_fixture.fixture("test-123","values")["image"]["digest"].startswith("sha256:"))
+        with self.assertRaises(ValueError): eks_fixture.fixture("../other","resources")

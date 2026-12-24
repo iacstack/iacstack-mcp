@@ -1,6 +1,6 @@
 # Architecture and compatibility
 
-Two local independent Go MCP SDK stdio servers run with distinct modules, binaries, profiles and trust boundaries. [RFC-006](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/rfc-006-mcp-integration.md) is design context; see [ADR review #6](https://github.com/iacstack/iacstack-mcp/pull/6), index docs/adr after approval.
+Two local independent Go MCP SDK stdio servers run with distinct modules, binaries, profiles and trust boundaries. [RFC-006](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/rfc-006-mcp-integration.md) is design context; see [ADR index](adr/README.md) ([historical review #6](https://github.com/iacstack/iacstack-mcp/pull/6)).
 
 | Component | Owns | Does not own |
 | --- | --- | --- |

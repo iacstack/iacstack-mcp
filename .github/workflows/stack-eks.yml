@@ -15,6 +15,10 @@ on:
         required: true
       expiry:
         description: UTC expiry (up only, max eight hours)
+      prepare_fixture:
+        description: Test phase only: prepare a fresh pinned no-op fixture, then stop for independent review
+        type: boolean
+        default: false
       fixture_stack:
         description: Harmless prepared stack (test only)
       receipt_name:
@@ -76,6 +80,7 @@ jobs:
           SANDBOX_REGION: ${{ vars.MCP_EKS_REGION }}
           PRIVATE_SUBNETS_JSON: ${{ vars.MCP_EKS_PRIVATE_SUBNETS_JSON }}
           EXPIRES_AT: ${{ inputs.expiry }}
+          PREPARE_FIXTURE: ${{ inputs.prepare_fixture }}
           FIXTURE_STACK: ${{ inputs.fixture_stack }}
           RECEIPT_NAME: ${{ inputs.receipt_name }}
           RECEIPT_UID: ${{ inputs.receipt_uid }}

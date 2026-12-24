@@ -7,7 +7,7 @@ Local [Model Context Protocol](https://modelcontextprotocol.io/) integration for
 | [iacstack-mcp](stack) | Explicit static kubeconfig, one authorized namespace, Controller v0.5.0 or separately pinned development build | [EN / PT-BR](docs/local.md) |
 | [iac-policy-gate-mcp](policy-gate) | Local allowlisted plan or IAM JSON, verified Policy Gate v1.2.1 CLI and trusted policies. No Kubernetes dependency | [EN / PT-BR](policy-gate/README.md) |
 
-[Packages and installation · EN / PT-BR](RELEASE.md) · [Qualification](QUALIFICATION.md) · [Build and release](scripts/README.md) · [Architecture](docs/architecture.md) · [CI/CD](docs/ci-cd.md)
+[Packages and installation · EN / PT-BR](RELEASE.md) · [Qualification](QUALIFICATION.md) · [Architecture decisions](docs/adr/README.md) · [Build and release](scripts/README.md) · [Architecture](docs/architecture.md) · [CI/CD](docs/ci-cd.md)
 
 ## IaC Stack MCP
 

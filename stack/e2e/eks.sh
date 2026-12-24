@@ -54,13 +54,24 @@ case "$ACTION" in
     # Admin kubeconfig exists only for setup. It is deliberately not given to the MCP.
     aws eks update-kubeconfig --name "$name" --kubeconfig "$KUBECONFIG" --alias "$name" >/dev/null
     namespace="mcp-$SESSION"
+    if [[ "${PREPARE_FIXTURE:-false}" == true ]]; then
+      export lab
+      bash eks-fixture.sh
+      echo "FIXTURE_READY: execution receipt not yet qualified"
+      exit 0
+    fi
     # Operator-prepared harmless fixture and explicit receipt. Never create or mutate desired state.
     if [[ -z "${FIXTURE_STACK:-}" || -z "${RECEIPT_NAME:-}" || -z "${RECEIPT_UID:-}" ]]; then
       echo "BLOCKED: prepare the pinned controller fixture and independently signed successful request first" >&2
       exit 2
     fi
-    [[ "$FIXTURE_STACK" =~ ^[a-z0-9][a-z0-9.-]{0,62}$ && "$RECEIPT_NAME" =~ ^[a-z0-9][a-z0-9.-]{0,62}$ && "$RECEIPT_UID" =~ ^[a-f0-9-]{36}$ ]]
+    [[ "$FIXTURE_STACK" == local-probe && "$RECEIPT_NAME" == mcp-probe && "$RECEIPT_UID" =~ ^[a-f0-9-]{36}$ ]]
     kubectl get namespace "$namespace" -o json | jq -e --arg s "$SESSION" '.metadata.labels["iacstack.io/mcp-session"] == $s' >/dev/null
+    # Confirm the installed released image and fixture digest before making a qualification claim.
+    kubectl -n "$namespace" get deploy -l app.kubernetes.io/instance=mcp-controller -o json |
+      jq -e '[.items[].spec.template.spec.containers[] | select(.name=="controller") | .image] == ["ghcr.io/iacstack/iacstack-controller@sha256:aa233d5644b4127e0ab9e7256a67f01981cb21dcbf05fcb8734086350be1f84e"]' >/dev/null
+    kubectl -n "$namespace" get workflowtemplate local-probe -o json |
+      jq -e '[.spec.templates[] | select(.script) | .script.image] | length==2 and all(.=="ghcr.io/iacstack/iacstack-runner-opentofu@sha256:f59b964617e1a3fa7fab1f2b8647963e02306befbf624f54847bc8cfaf8543a5")' >/dev/null
     # A pre-provisioned reader SA with named read only is required; no broad role or grant created here.
     kubectl -n "$namespace" create token mcp-reader --duration=10m > "$lab/token"
     token=$(cat "$lab/token"); echo "::add-mask::$token"
