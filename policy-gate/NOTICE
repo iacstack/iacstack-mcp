@@ -1,0 +1,27 @@
+IaC Policy Gate MCP
+
+The reviewed text vocabulary in internal/gate/guidance.go and deployment
+reasons in internal/gate/projection.go include excerpts from the public
+Common, AWS IAM, S3 and deployment examples of IaC Policy Gate at
+726ca866471a3e96a9ed761049dcb647236ac850. The MCP adapter selects a subset
+and omits dynamic messages. The Gate software and policies are separate
+dependencies. Their notices are available at
+https://github.com/iacstack/iac-policy-gate/tree/726ca866471a3e96a9ed761049dcb647236ac850
+
+IaC Policy Gate
+Copyright 2026 The IaC Policy Gate contributors
+
+SPDX-License-Identifier: Apache-2.0
+Project-authored source and documentation in this revision are licensed under
+the Apache License, Version 2.0. The complete unmodified text is in LICENSE.
+This notice adds no license terms. Identified upstream works and adaptations
+retain their notices and licenses; see THIRD_PARTY_NOTICES.md and LICENSES/.
+
+License transition: 23 December 2026. The current Apache-2.0 offer does not
+revoke earlier AGPL-3.0-only grants or other grants for existing copies, and
+does not rewrite published tags, release assets or history.
+
+No project LICENSE/NOTICE was found in the audited Gate tags v1.0.0/v1.1.0.
+This notice does not establish the original terms of their binary archives
+or retroactively label them Apache-2.0. Redistribution of those artifacts
+requires its own established permission and applicable upstream notices.

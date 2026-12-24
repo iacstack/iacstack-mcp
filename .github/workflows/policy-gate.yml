@@ -1,0 +1,45 @@
+name: Policy Gate MCP
+on:
+  pull_request:
+    paths: ['policy-gate/**', '.github/workflows/policy-gate.yml']
+  push:
+    branches: [main]
+    paths: ['policy-gate/**', '.github/workflows/policy-gate.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: policy-gate
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: policy-gate/go.sum
+      - run: go mod verify && go mod tidy -diff
+      - run: test -z "$(gofmt -l .)" && go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/gate-console" ./examples/client
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: Prepare local plan generators and schema validator
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          python3 -m venv schema
+          schema/bin/pip install --disable-pip-version-check jsonschema==4.25.1
+          curl -fsSL --retry 3 https://releases.hashicorp.com/terraform/1.17.2/terraform_1.17.2_linux_amd64.zip -o tf.zip
+          curl -fsSL --retry 3 https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_amd64.zip -o tofu.zip
+          echo "e6f16b2f0b137ee5729caa8c4e79a3bae4ee261acd198a1fcfa8584a6296605b  tf.zip" | sha256sum -c -
+          echo "fd5382d25a14f19fd03c6190407bd1e940492b81cbf72c00a6d0743a0eba7068  tofu.zip" | sha256sum -c -
+          unzip -q tf.zip terraform
+          unzip -q tofu.zip tofu
+          echo "$RUNNER_TEMP/schema/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Verify the real Gate CLI over stdio with local plans and SARIF
+        run: bash e2e/run.sh
