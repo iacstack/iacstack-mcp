@@ -6,53 +6,64 @@ A standalone Go server for local review over stdio. It calls the official [Polic
 
 ## Local installation
 
-Use Linux amd64, a kernel supporting openat2, an executable private workspace under /tmp, Go 1.27.5, curl, GNU tar, sha256sum and jq. The test client and server use github.com/modelcontextprotocol/go-sdk v1.9.1 and MCP 2025-11-25. Build from this directory. Verify the checkout and the source commit through your trusted distribution channel. The CLI is built separately. No plan generator is needed to run MCP.
+Use Linux amd64, a kernel supporting openat2, an executable private workspace under /tmp, Go 1.27.5, curl, GNU tar, sha256sum and jq. The test client and server use github.com/modelcontextprotocol/go-sdk v1.9.1 and MCP 2025-11-25. Build the MCP from this directory. No plan generator is needed to run it.
+
+### Official Gate v1.2.1
+
+This is the reference installation. The commands verify the published SHA256SUMS and Linux amd64 archive, extract the Gate in a private directory, and select source `8f089017af714b4181af9b10e01b05e517fa3ba3` for the matching example policies. The MCP verifies the executable hash and CLI version again. Keep the license and notice files with the extracted CLI.
 
 ```sh
 set -eu
 umask 077
 lab=$(mktemp -d /tmp/gate-review.XXXXXXXX)
-mkdir "$lab/bin" "$lab/source" "$lab/out"
-rev=726ca866471a3e96a9ed761049dcb647236ac850
+mkdir "$lab/bin" "$lab/release" "$lab/source" "$lab/out"
+rev=8f089017af714b4181af9b10e01b05e517fa3ba3
+base=https://github.com/iacstack/iac-policy-gate/releases/download/v1.2.1
+asset=iac-policy-gate_v1.2.1_linux_amd64.tar.gz
+(
+  cd "$lab/release"
+  curl -fsSL --retry 3 "$base/SHA256SUMS" -o SHA256SUMS
+  echo 'c37546b8d41b799d4bd63c1c0b62c452780d00edc69921da7917d1337f37681a  SHA256SUMS' | sha256sum -c -
+  curl -fsSL --retry 3 "$base/$asset" -o "$asset"
+  grep -Fx "bb05d164aa0ddba10ca87cf606fa5820ba69314e0a216da09549b2464de84a1b  $asset" SHA256SUMS | sha256sum -c -
+  tar xzf "$asset"
+  echo '459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2  iac-policy-gate' | sha256sum -c -
+  ./iac-policy-gate --version
+)
 curl -fsSL --retry 3 "https://codeload.github.com/iacstack/iac-policy-gate/tar.gz/$rev" -o "$lab/source.tgz"
 tar xzf "$lab/source.tgz" -C "$lab/source" --strip-components=1
-(cd "$lab/source" && CGO_ENABLED=0 go build -mod=readonly -trimpath \
-  -o "$lab/bin/iac-policy-gate" ./cmd/iac-policy-gate)
 go mod verify
 CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/" ./cmd/...
 CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/gate-console" ./examples/client
-"$lab/bin/iac-policy-gate" --version
-hash=$(sha256sum "$lab/bin/iac-policy-gate" | cut -d' ' -f1)
-jq --arg dir "$lab/source" --arg bin "$lab/bin/iac-policy-gate" \
-  --arg hash "sha256:$hash" --arg dest "$lab/out" \
-  '.inputRoot=$dir | .policyRoot=$dir | .binary=$bin | .binaryDigest=$hash | .exportRoot=$dest' \
-  examples/profile.json > "$lab/config.json"
+jq --arg rev "$rev" --arg base "$lab" \
+  '.contract=$rev | .inputRoot=($base+"/source") | .policyRoot=.inputRoot |
+   .binary=($base+"/release/iac-policy-gate") | .exportRoot=($base+"/out") |
+   .binaryDigest="sha256:459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2"' \
+  examples/profile.json > "$lab/official.json"
 printf 'Private installation directory %s\n' "$lab"
-"$lab/bin/gate-console" -server "$lab/bin/iac-policy-gate-mcp" -config "$lab/config.json"
+"$lab/bin/gate-console" -server "$lab/bin/iac-policy-gate-mcp" -config "$lab/official.json"
 ```
 
-The pinned source build reports `dev`. Its binary hash binds the bytes you just built. Verify the source first. The sample uses only synthetic inputs from that checkout. Omit `exportRoot` to disable sidecars. The temporary location is for a walkthrough. For regular use, install the reviewed binaries and read-only inputs under protected absolute paths and keep the profile outside the agent's writable area. See [profile enrollment](security.md#enrollment).
+Expect `Verified` and `cliVersion=v1.2.1`. The sample uses only synthetic inputs. Omit `exportRoot` to disable sidecars. The temporary location is for a walkthrough. For regular use, install the reviewed binaries and read-only inputs under protected absolute paths and keep the profile outside the agent's writable area. See [profile enrollment](security.md#enrollment). The v1.2.0 tag has no published binary.
 
-### Official CLI option
+### Optional source comparison
 
-To test the published Linux amd64 CLI, exit the previous console and continue in the same shell. This uses the matching release source for the example policies, verifies the archive against the pinned checksum and uses a new local profile. The server also verifies the extracted executable digest and exact version. Expect `Verified` for this CLI. The v1.2.0 tag has no published binary.
+Only for comparison with the original PR #14 candidate. After closing the first console with Ctrl-D, use the same shell and a separate profile. Verify the source first. This build reports `dev` and requires the operator to enroll its own binary digest.
 
 ```sh
 set -eu
-rev=8f089017af714b4181af9b10e01b05e517fa3ba3
-mkdir "$lab/release" "$lab/release-source"
-base=https://github.com/iacstack/iac-policy-gate/releases/download/v1.2.1
-curl -fsSL --retry 3 "$base/iac-policy-gate_v1.2.1_linux_amd64.tar.gz" -o "$lab/release/cli.tgz"
-(cd "$lab/release" && echo 'bb05d164aa0ddba10ca87cf606fa5820ba69314e0a216da09549b2464de84a1b  cli.tgz' | sha256sum -c -)
-tar xzf "$lab/release/cli.tgz" -C "$lab/release" iac-policy-gate
-curl -fsSL --retry 3 "https://codeload.github.com/iacstack/iac-policy-gate/tar.gz/$rev" -o "$lab/release/source.tgz"
-tar xzf "$lab/release/source.tgz" -C "$lab/release-source" --strip-components=1
-jq --arg rev "$rev" --arg base "$lab" \
-  '.contract=$rev | .inputRoot=($base+"/release-source") | .policyRoot=.inputRoot |
-   .binary=($base+"/release/iac-policy-gate") |
-   .binaryDigest="sha256:459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2"' \
-  "$lab/config.json" > "$lab/official.json"
-"$lab/bin/gate-console" -server "$lab/bin/iac-policy-gate-mcp" -config "$lab/official.json"
+rev=726ca866471a3e96a9ed761049dcb647236ac850
+mkdir "$lab/dev"
+curl -fsSL --retry 3 "https://codeload.github.com/iacstack/iac-policy-gate/tar.gz/$rev" -o "$lab/dev.tgz"
+tar xzf "$lab/dev.tgz" -C "$lab/dev" --strip-components=1
+(cd "$lab/dev" && CGO_ENABLED=0 go build -mod=readonly -trimpath \
+  -o "$lab/bin/iac-policy-gate" ./cmd/iac-policy-gate)
+hash=$(sha256sum "$lab/bin/iac-policy-gate" | cut -d' ' -f1)
+jq --arg dir "$lab/dev" --arg bin "$lab/bin/iac-policy-gate" \
+  --arg hash "sha256:$hash" --arg dest "$lab/out" \
+  '.inputRoot=$dir | .policyRoot=$dir | .binary=$bin | .binaryDigest=$hash | .exportRoot=$dest' \
+  examples/profile.json > "$lab/config.json"
+"$lab/bin/gate-console" -server "$lab/bin/iac-policy-gate-mcp" -config "$lab/config.json"
 ```
 
 ## Console and tools
@@ -101,9 +112,9 @@ For an MCP host with a local `mcpServers` convention, use equivalent absolute pa
 
 ## Guia em português
 
-Use Linux amd64 com openat2, Go 1.27.5 e diretório privado executável em /tmp. Entre em `policy-gate` e execute os comandos da instalação acima. Eles compilam o Gate no commit fixado, o servidor e um cliente Go. O exemplo usa apenas dados sintéticos. Não é preciso instalar o Stack MCP, Kubernetes, Terraform, OpenTofu nem configurar credenciais de nuvem para usar o servidor.
+Use Linux amd64 com openat2, Go 1.27.5 e diretório privado executável em /tmp. Entre em `policy-gate` e execute os comandos da instalação acima. O primeiro bloco verifica o SHA256SUMS e o arquivo oficial da v1.2.1, compila o servidor e abre um cliente Go. O exemplo usa apenas dados sintéticos. Não é preciso instalar o Stack MCP, Kubernetes, Terraform, OpenTofu nem configurar credenciais de nuvem para usar o servidor.
 
-Para validar o binário oficial Linux amd64 da v1.2.1, encerre a primeira sessão com Ctrl-D e execute o [segundo bloco](#official-cli-option) no mesmo terminal. Confira `cliVersion` e `status` em `capabilities`. O perfil oficial exige `v1.2.1` e retorna `Verified`. A tag v1.2.0 ficou sem binário publicado.
+A [comparação com a versão de desenvolvimento](#optional-source-comparison) é opcional. Confira `cliVersion` e `status` em `capabilities`. O perfil oficial exige `v1.2.1` e retorna `Verified`. A tag v1.2.0 ficou sem binário publicado.
 
 No `gate-console`, envie uma linha JSON de cada vez usando os exemplos acima. Confira `capabilities` e `list_profiles` antes de escolher os IDs cadastrados. Os caminhos, o tipo do documento IAM e o contexto de implantação são definidos pelo operador. Para um plano próprio, registre um arquivo JSON já gerado em uma pasta protegida e restrinja os perfis permitidos no [cadastro local](security.md#enrollment). Omita `exportRoot` para desabilitar a exportação.
 

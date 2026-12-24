@@ -4,7 +4,7 @@ Run one stdio server per user and review scope. Use an unprivileged Linux accoun
 
 ## Enrollment
 
-Start with [the reviewed example](examples/profile.json). Manage the configuration separately from the client. Use only trusted policies and profiles. Policy code is executable and must be reviewed before enrollment. Pin the upstream source and verify each artifact independently. A digest from an untrusted author proves no authorization. The sample uses an isolated archive without Git metadata. A Git revision in the source checkout is never synthesized in a report.
+Start with the [v1.2.1 installation](README.md#official-gate-v121). It overwrites the development placeholders in the [example template](examples/profile.json) when writing your private official profile. Manage the configuration separately from the client. Use only trusted policies and profiles. Policy code is executable and must be reviewed before enrollment. Pin the upstream source and verify each artifact independently. A digest from an untrusted author proves no authorization. The sample uses an isolated archive without Git metadata. A Git revision in the source checkout is never synthesized in a report.
 
 | Setting | Operator responsibility |
 | --- | --- |
@@ -22,7 +22,7 @@ After independent review, obtain the profile digest and pack versions from a suc
 
 ```sh
 umask 077
-"$lab/bin/iac-policy-gate" evaluate --format json --profile basic \
+"$lab/release/iac-policy-gate" evaluate --format json --profile basic \
   --config "$lab/source/policies/common/policy-gate.yaml" \
   --plan "$lab/source/examples/packs/review.plan.json" > "$lab/enrollment.json" &&
 jq -e 'select(.evaluation_status=="completed") | .policy_source | {content_digest,packs}' "$lab/enrollment.json"
