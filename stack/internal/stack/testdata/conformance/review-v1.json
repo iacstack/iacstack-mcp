@@ -1,0 +1,97 @@
+{
+  "clock": "2026-12-25T12:00:00Z",
+  "resource": {
+    "apiVersion": "iacstack.io/v1alpha1",
+    "kind": "IaCStack",
+    "metadata": {
+      "namespace": "team",
+      "name": "web",
+      "uid": "stack-1",
+      "resourceVersion": "7",
+      "generation": 2
+    },
+    "spec": {
+      "sourceRef": {
+        "repository": "lab",
+        "path": "web",
+        "version": "v1"
+      },
+      "inputs": {
+        "enabled": false
+      },
+      "reconciliation": {
+        "mode": "Continuous",
+        "driftCheckInterval": "2h"
+      }
+    },
+    "status": {
+      "observedGeneration": 2,
+      "execution": {
+        "workflow": "web-189a97470f10ba08-1",
+        "workflowUID": "native-1",
+        "intentHash": "189a97470f10ba08608981768281735c86013dc4533bd900f21b09b30c0f49c7",
+        "sequence": 1,
+        "definitionDigest": "60fcf757cd8b68a3271141960bda0ddf301788f37aa9a3d2ef8b86b2fbe2b39d",
+        "intent": {
+          "stack": "web",
+          "namespace": "team",
+          "uid": "stack-1",
+          "generation": 1,
+          "revisionAnnotation": "",
+          "operation": "apply",
+          "deleting": false,
+          "sourceRef": {
+            "repository": "lab",
+            "path": "web",
+            "version": "v1"
+          },
+          "inputs": {
+            "enabled": false
+          }
+        },
+        "phase": "Waiting",
+        "approvalState": "Pending",
+        "approval": {
+          "workflow": "web-189a97470f10ba08-1",
+          "workflowUID": "native-1",
+          "intentHash": "189a97470f10ba08608981768281735c86013dc4533bd900f21b09b30c0f49c7",
+          "planID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "nodeID": "gate-42",
+          "expiresAt": "2026-12-25T13:00:00Z",
+          "pending": true,
+          "artifact": "plan",
+          "artifactNodeID": "plan-42",
+          "recordName": "review-42"
+        },
+        "reviewBinding": {
+          "version": "v1",
+          "stackUID": "stack-1",
+          "observedGeneration": 2,
+          "sequence": 1,
+          "state": "Current",
+          "reason": "Bound",
+          "workflowUID": "native-1",
+          "planID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "nodeID": "gate-42",
+          "expiresAt": "2026-12-25T13:00:00Z"
+        }
+      },
+      "conditions": [
+        {
+          "type": "ExecutionWaiting",
+          "status": "True",
+          "reason": "Waiting",
+          "observedGeneration": 2
+        }
+      ]
+    }
+  },
+  "expected": {
+    "schedule": true,
+    "expired": false,
+    "revision": false,
+    "stale": false,
+    "uid": false,
+    "terminal": false
+  }
+}
