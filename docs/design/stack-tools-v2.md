@@ -15,3 +15,9 @@ The server starts read-only. A write grant needs an independently verified desti
 Grant check explicitly and restrict typedOverrides to the intersection of operator and stack enumerations. Reconcile, run, retry and check remain separate capabilities. Use the independent confirmation client. An unavailable check cannot fall back to a mutable operation. Keep legacy readers during rollback and stop new grants until all active readers can handle existing data.
 
 For list_stacks use team, environment and continuousDriftOver24h together. Continue through empty filtered pages while next is present. Accumulate authorized rows and retain partial coverage. The per-row remediationBlocker separates Approval, Window, Dependency, Failure and Unknown. A graph edge establishes potential exposure only. Verify a specific effect with its own receipt.
+
+## Receipt interpretation
+
+For check requests preserve the submitted name and UID. Confirm operation Check, stack identity, observed generation and event ID before using a phase. Success also needs a confirmed closure, finish timestamp, workflow identity and NoChanges or ChangesDetected. A failed workflow can finish with confirmed closure. Neither a transport acknowledgment nor an incomplete execution proves success. Use a distinct consent and receipt per target, including after partial completion of a list.
+
+Tekton step selectors are scoped to an owned TaskRun and individual step. The reader verifies the relationship to the PipelineRun and pod before requesting the selected log. Missing ownership evidence stays unavailable.

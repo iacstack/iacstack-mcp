@@ -159,7 +159,7 @@ func TestSignedCheckDelivery(t *testing.T) {
 			}
 			meta(body)["uid"] = "check-uid"
 			meta(body)["generation"] = 1
-			body["status"] = Object{"observedGeneration": 1, "phase": "Succeeded", "reason": "NoChanges", "closure": "Confirmed", "namespace": "team", "workflow": "job", "workflowUID": "native", "finishedAt": "2026-12-25T12:00:00Z"}
+			body["status"] = Object{"eventID": h, "observedGeneration": 1, "phase": "Succeeded", "reason": "NoChanges", "closure": "Confirmed", "namespace": "team", "workflow": "job", "workflowUID": "native", "finishedAt": "2026-12-25T12:00:00Z"}
 			receipt.Store(body)
 			http.Error(w, "response lost", 500)
 		default:
@@ -197,7 +197,7 @@ func TestTektonAuxiliaryEvidence(t *testing.T) {
 	stack["status"] = Object{"execution": Object{"intent": Object{"uid": uid(stack)}, "integration": b, "workflowUID": "wf", "workflow": "build", "sequence": 1}}
 	parent := Object{"apiVersion": "tekton.dev/v1", "kind": "PipelineRun", "metadata": Object{"uid": "wf", "name": "build", "namespace": "team", "annotations": Object{"iacstack.io/uid": uid(stack), "iacstack.io/stack": "web", "iacstack.io/namespace": "team"}}, "spec": Object{"pipelineSpec": spec, "taskRunTemplate": Object{"serviceAccountName": "runner"}}, "status": Object{"childReferences": []any{Object{"uid": "child", "name": "notify-1", "kind": "TaskRun", "apiVersion": "tekton.dev/v1", "pipelineTaskName": "notify"}}}}
 	owner := Object{"apiVersion": "tekton.dev/v1", "kind": "PipelineRun", "uid": "wf", "name": "build", "controller": true}
-	var replaced atomic.Bool
+	var replaced, multi atomic.Bool
 	s, _ := fixture(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		enc := json.NewEncoder(w)
@@ -211,7 +211,11 @@ func TestTektonAuxiliaryEvidence(t *testing.T) {
 			if replaced.Load() {
 				id = "replacement"
 			}
-			enc.Encode(Object{"apiVersion": "tekton.dev/v1", "kind": "TaskRun", "metadata": Object{"uid": id, "name": "notify-1", "namespace": "team", "ownerReferences": []any{owner}, "labels": Object{"tekton.dev/pipelineTask": "notify"}}, "spec": Object{"serviceAccountName": "runner"}, "status": Object{"conditions": []any{Object{"type": "Succeeded", "status": "False"}}}})
+			var steps []any
+			if multi.Load() {
+				steps = []any{Object{"container": "step-post", "terminated": Object{"exitCode": 2}}, Object{"container": "step-prepare", "terminated": Object{"exitCode": 0}}}
+			}
+			enc.Encode(Object{"apiVersion": "tekton.dev/v1", "kind": "TaskRun", "metadata": Object{"uid": id, "name": "notify-1", "namespace": "team", "ownerReferences": []any{owner}, "labels": Object{"tekton.dev/pipelineTask": "notify"}}, "spec": Object{"serviceAccountName": "runner"}, "status": Object{"steps": steps, "conditions": []any{Object{"type": "Succeeded", "status": "False"}}}})
 		default:
 			http.NotFound(w, r)
 		}
@@ -220,6 +224,18 @@ func TestTektonAuxiliaryEvidence(t *testing.T) {
 	got, e := s.steps(t.Context(), q)
 	if e != nil || len(got.Items) != 1 || got.Items[0].Phase != "Failed" || got.Items[0].Template != "notify" {
 		t.Fatal(got, e)
+	}
+	multi.Store(true)
+	split, e := s.steps(t.Context(), q)
+	if e != nil || len(split.Items) != 2 {
+		t.Fatal(split, e)
+	}
+	phases := map[string]string{}
+	for _, step := range split.Items {
+		phases[step.Template] = step.Phase
+	}
+	if phases["notify.step-post"] != "Failed" || phases["notify.step-prepare"] != "Succeeded" {
+		t.Fatal(phases)
 	}
 	replaced.Store(true)
 	if _, e = s.steps(t.Context(), q); e != Conflict {
@@ -284,5 +300,26 @@ func TestPaymentsDriftFleet(t *testing.T) {
 	}
 	if err != nil || !page.Partial || len(page.Items) != 8 || counts["Approval"] != 3 || counts["Window"] != 2 || counts["Dependency"] != 1 || counts["Failure"] != 2 {
 		t.Fatal(err, counts, page.Partial)
+	}
+}
+
+func TestCheckReceipt(t *testing.T) {
+	st := Object{"observedGeneration": int64(1), "phase": "Succeeded", "reason": "ChangesDetected", "closure": "Confirmed", "namespace": "lab", "workflow": "inspect", "workflowUID": "native", "eventID": strings.Repeat("e", 64), "finishedAt": "2026-10-25T10:00:00Z"}
+	spec := Object{"operation": "Check", "stackRef": Object{"uid": "stack", "name": "web", "generation": int64(1)}}
+	item := Object{"metadata": Object{"name": "inspect", "uid": "ticket", "generation": int64(1)}, "spec": spec, "status": st}
+	if v, e := checkReceipt(item); e != nil || !v.Observed || v.Phase != "Succeeded" {
+		t.Fatal(v, e)
+	}
+	for k, bad := range (Object{"eventID": "", "observedGeneration": int64(0), "closure": "Unknown", "workflowUID": ""}) {
+		old := st[k]
+		st[k] = bad
+		if v, e := checkReceipt(item); e != nil || v.Observed || v.Phase != "Unknown" {
+			t.Fatal(k, v, e)
+		}
+		st[k] = old
+	}
+	spec["operation"] = "Other"
+	if _, e := checkReceipt(item); e != Conflict {
+		t.Fatal(e)
 	}
 }

@@ -344,26 +344,7 @@ func (s *Service) getRequest(ctx context.Context, q RequestInput) (Request, erro
 		if e != nil {
 			return Request{}, e
 		}
-		v := request(o)
-		st := obj(o, "status")
-		if num(meta(o), "generation") < 1 || num(st, "observedGeneration") != num(meta(o), "generation") {
-			return v, nil
-		}
-		if obj(o, "spec")["operation"] != "Check" {
-			return Request{}, Conflict
-		}
-		v.Phase = "Unknown"
-		v.Observed = false
-		switch str(st, "phase") {
-		case "Waiting", "Running", "Succeeded", "Blocked", "Rejected", "Failed":
-			v.Phase = str(st, "phase")
-			v.Reason = code(str(st, "reason"))
-			v.Observed = true
-			v.Closure = closure(st)
-			v.Finished = timestamp(st, "finishedAt")
-			v.Workflow = workflow(str(st, "namespace"), str(st, "workflow"), str(st, "workflowUID"))
-		}
-		return v, nil
+		return checkReceipt(o)
 	}
 	if q.Kind != "" && q.Kind != "run" {
 		return Request{}, Invalid
@@ -402,7 +383,7 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 		}
 		v := Result{State: r.Phase, Request: &r}
 		if q.Kind == "check" {
-			v.Terminal = r.Observed && (r.Phase == "Succeeded" && r.Closure == "Confirmed" && r.Finished != "" && r.Workflow != nil && r.Workflow.UID != "" && (r.Reason == "NoChanges" || r.Reason == "ChangesDetected") || (r.Phase == "Rejected" || r.Phase == "Blocked") && r.Closure == "NotStarted")
+			v.Terminal = r.Observed && ((r.Phase == "Succeeded" || r.Phase == "Failed") && r.Closure == "Confirmed" || (r.Phase == "Rejected" || r.Phase == "Blocked") && r.Closure == "NotStarted")
 			return v, nil
 		}
 		if q.Kind == "retry" {
@@ -444,4 +425,40 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 		return Result{State: "RetryScheduled", Attempt: a}, nil
 	}
 	return Result{State: a.Phase, Terminal: a.Finished != "" && permitsFinish(a.Closure) && slices.Contains([]string{"Succeeded", "Failed", "Cancelled", "Blocked"}, a.Phase), Attempt: a}, nil
+}
+
+func checkReceipt(o Object) (Request, error) {
+	spec, st := obj(o, "spec"), obj(o, "status")
+	ref := obj(spec, "stackRef")
+	if spec["operation"] != "Check" || !valid(str(ref, "name")) || !opaque(str(ref, "uid")) || num(ref, "generation") < 1 {
+		return Request{}, Conflict
+	}
+	base := request(Object{"metadata": meta(o), "spec": spec})
+	p := str(st, "phase")
+	if p == "" {
+		return base, nil
+	}
+	base.Phase = "Unknown"
+	if num(meta(o), "generation") < 1 || num(st, "observedGeneration") != num(meta(o), "generation") || !pinPattern.MatchString(str(st, "eventID")) {
+		return base, nil
+	}
+	v := base
+	v.Phase = p
+	v.Reason = code(str(st, "reason"))
+	v.Closure = closure(st)
+	v.Accepted = timestamp(st, "acceptedAt")
+	v.Finished = timestamp(st, "finishedAt")
+	v.Workflow = workflow(str(st, "namespace"), str(st, "workflow"), str(st, "workflowUID"))
+	switch p {
+	case "Waiting", "Running", "Blocked", "Rejected":
+	case "Succeeded", "Failed":
+		if v.Finished == "" || v.Closure != "Confirmed" || v.Workflow == nil || v.Workflow.UID == "" ||
+			(p == "Succeeded" && v.Reason != "NoChanges" && v.Reason != "ChangesDetected") {
+			return base, nil
+		}
+	default:
+		return base, nil
+	}
+	v.Observed = true
+	return v, nil
 }

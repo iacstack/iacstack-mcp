@@ -96,7 +96,38 @@ func (s *Service) tektonNodes(ctx context.Context, q EvidenceInput, w *Workflow)
 				}
 			}
 		}
-		nodes[id] = Object{"id": id, "templateName": label, "type": ref["kind"], "phase": phase, "startedAt": st["startTime"], "finishedAt": st["completionTime"], "task": name(child), "pod": st["podName"]}
+		steps := arr(st, "steps")
+		if len(steps) > 64 || g != tasks && len(steps) > 0 {
+			return nil, Conflict
+		}
+		split := len(steps) > 1
+		if len(steps) == 0 {
+			steps = []any{Object{}}
+		}
+		for _, item := range steps {
+			step, _ := item.(Object)
+			container := str(step, "container")
+			key, display, result := id, label, phase
+			if split {
+				if !nsValid(container) || !strings.HasPrefix(container, "step-") {
+					return nil, Conflict
+				}
+				key = fmt.Sprintf("step-%x", sha256.Sum256([]byte(id+"\n"+container)))[:45]
+				display = label + "." + container
+				result = "Unknown"
+				if exit, ok := obj(step, "terminated")["exitCode"].(int64); ok {
+					if exit == 0 {
+						result = "Succeeded"
+					} else {
+						result = "Failed"
+					}
+				}
+			}
+			if nodes[key] != nil {
+				return nil, Conflict
+			}
+			nodes[key] = Object{"id": key, "templateName": display, "type": ref["kind"], "phase": result, "startedAt": st["startTime"], "finishedAt": st["completionTime"], "task": name(child), "taskUID": id, "pod": st["podName"], "container": container}
+		}
 	}
 	return nodes, nil
 }
@@ -106,15 +137,21 @@ func (s *Service) taskLogs(ctx context.Context, q LogInput, n Object, w *Workflo
 	if e != nil {
 		return Logs{}, e
 	}
-	if uid(t) != q.Node || obj(t, "status")["podName"] != n["pod"] {
+	if uid(t) != n["taskUID"] || obj(t, "status")["podName"] != n["pod"] {
 		return Logs{}, Conflict
 	}
 	steps := arr(obj(t, "status"), "steps")
-	if len(steps) != 1 {
+	container := str(n, "container")
+	matches := 0
+	for _, v := range steps {
+		step, _ := v.(Object)
+		if step["container"] == container {
+			matches++
+		}
+	}
+	if matches != 1 {
 		return Logs{}, Unsupported
 	}
-	step, _ := steps[0].(Object)
-	container := str(step, "container")
 	if !nsValid(container) || !strings.HasPrefix(container, "step-") {
 		return Logs{}, Conflict
 	}
@@ -147,7 +184,7 @@ func (s *Service) taskLogs(ctx context.Context, q LogInput, n Object, w *Workflo
 	if e != nil {
 		return Logs{}, e
 	}
-	if uid(live) != uid(pod) || !ownedBy(live, t) || fresh["task"] != n["task"] || fresh["pod"] != n["pod"] {
+	if uid(live) != uid(pod) || !ownedBy(live, t) || fresh["task"] != n["task"] || fresh["pod"] != n["pod"] || fresh["taskUID"] != n["taskUID"] || fresh["container"] != container {
 		return Logs{}, Conflict
 	}
 	lines, next := sanitize(raw, q.Offset)
