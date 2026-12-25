@@ -21,3 +21,5 @@ For list_stacks use team, environment and continuousDriftOver24h together. Conti
 For check requests preserve the submitted name and UID. Confirm operation Check, stack identity, observed generation and event ID before using a phase. Success also needs a confirmed closure, finish timestamp, workflow identity and NoChanges or ChangesDetected. A failed workflow can finish with confirmed closure. Neither a transport acknowledgment nor an incomplete execution proves success. Use a distinct consent and receipt per target, including after partial completion of a list.
 
 Tekton step selectors are scoped to an owned TaskRun and individual step. The reader verifies the relationship to the PipelineRun and pod before requesting the selected log. Missing ownership evidence stays unavailable.
+
+The example terminal client accepts local_read_checks with an arguments object containing receipts, an array of 1–20 name and uid pairs from earlier individual submissions. The client only calls get_operation_result with kind check. Duplicate pairs share one read. Input positions survive missing, ambiguous or denied responses as Unknown. No batch tool is registered on the server.

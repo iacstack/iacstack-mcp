@@ -57,6 +57,11 @@ func main() {
 			continue
 		}
 		call, cancel := context.WithTimeout(ctx, 20*time.Second)
+		if q.Name == "local_read_checks" {
+			out.Encode(readChecks(call, q.Arguments, session.CallTool))
+			cancel()
+			continue
+		}
 		r, e := session.CallTool(call, &mcp.CallToolParams{Name: q.Name, Arguments: q.Arguments})
 		cancel()
 		switch {
