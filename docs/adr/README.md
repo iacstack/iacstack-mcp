@@ -13,3 +13,5 @@ These retrospective records document established product design decisions as of 
 | [0007](0007-single-candidate-promotion.md) | Accepted | Promote one immutable Actions candidate without rebuilding |
 
 See [release scope](../../RELEASE.md), [qualification](../../QUALIFICATION.md) and [contract backlog](../../ROADMAP.md) for current evidence and unapproved proposals.
+
+- [ADR 0008 · stack-typed-requests-and-evidence](0008-stack-typed-requests-and-evidence.md) · Accepted

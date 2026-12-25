@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -30,6 +31,9 @@ func (p Page) options() (metav1.ListOptions, error) {
 }
 
 type FleetQuery struct {
+	Team        string `json:"team,omitempty"`
+	Environment string `json:"environment,omitempty"`
+	OverDay     bool   `json:"continuousDriftOver24h,omitempty"`
 	Page
 	Labels   map[string]string `json:"labels,omitempty"`
 	State    string            `json:"state,omitempty"`
@@ -37,12 +41,17 @@ type FleetQuery struct {
 	Approval *bool             `json:"approval,omitempty"`
 }
 type Fleet struct {
-	Items  []Row          `json:"items"`
-	Counts map[string]int `json:"pageCounts"`
-	Next   string         `json:"next,omitempty"`
+	Partial bool           `json:"partial,omitempty"`
+	Items   []Row          `json:"items"`
+	Counts  map[string]int `json:"pageCounts"`
+	Next    string         `json:"next,omitempty"`
 }
 
 func (s *Service) fleet(ctx context.Context, q FleetQuery) (Fleet, error) {
+	return s.fleetAt(ctx, q, time.Now)
+}
+
+func (s *Service) fleetAt(ctx context.Context, q FleetQuery, clock func() time.Time) (Fleet, error) {
 	f := Fleet{Items: []Row{}, Counts: map[string]int{}}
 	opts, e := q.options()
 	if e != nil || len(q.Labels) > 12 || !slices.Contains([]string{"", "ready", "running", "waiting", "pending", "approval", "idle", "drift", "blocked", "suspended", "failed", "destroyed", "unknown"}, q.State) {
@@ -53,15 +62,40 @@ func (s *Service) fleet(ctx context.Context, q FleetQuery) (Fleet, error) {
 			return f, Invalid
 		}
 	}
-	opts.LabelSelector = labels.Set(q.Labels).String()
+	filters := labels.Set{}
+	for k, v := range q.Labels {
+		filters[k] = v
+	}
+	for k, v := range map[string]string{"iacstack.io/team": q.Team, "iacstack.io/environment": q.Environment} {
+		if v != "" {
+			if len(validation.IsValidLabelValue(v)) > 0 || filters.Has(k) && filters.Get(k) != v {
+				return f, Invalid
+			}
+			filters[k] = v
+		}
+	}
+	opts.LabelSelector = filters.String()
 	rows, next, e := s.page(ctx, stacks, opts)
 	if e != nil {
 		return f, e
 	}
 	f.Next = next
+	now := clock()
 	for _, o := range rows {
-		r := row(o)
-		drift := r.State == "drift" || r.Drift != nil && *r.Drift
+		if q.Team != "" && str(obj(meta(o), "labels"), "iacstack.io/team") != q.Team || q.Environment != "" && str(obj(meta(o), "labels"), "iacstack.io/environment") != q.Environment {
+			continue
+		}
+		r := rowAt(o, now)
+		if q.OverDay {
+			if r.Observation == nil || r.Observation.State == "Unknown" || r.Observation.State == "Detected" && !r.Observation.Continuous {
+				f.Partial = true
+				continue
+			}
+			if !r.Observation.overDay() {
+				continue
+			}
+		}
+		drift := r.State == "drift" || r.Drift != nil && *r.Drift || r.Observation != nil && r.Observation.State == "Detected"
 		if q.State != "" && q.State != r.State && !(q.State == "drift" && drift) {
 			continue
 		}
@@ -116,6 +150,7 @@ func (s *Service) status(ctx context.Context, q Target) (Status, error) {
 }
 
 type GraphInput struct {
+	Descendants bool `json:"descendants,omitempty"`
 	Target
 	Depth int `json:"depth,omitempty" jsonschema:"Maximum edge depth 1-6 (default 3)"`
 }
@@ -154,11 +189,26 @@ func (s *Service) graph(ctx context.Context, q GraphInput) (Graph, error) {
 			g.Partial = append(g.Partial, reason)
 		}
 	}
+	var reverse map[string][]Object
+	versions := map[string]string{q.Name: str(meta(root), "resourceVersion")}
+	if q.Descendants {
+		var complete bool
+		reverse, complete = s.reverseIndex(ctx)
+		if !complete {
+			partial("IncompleteInventory")
+		}
+	}
 	for len(queue) > 0 {
 		item := queue[0]
 		queue = queue[1:]
 		g.Nodes = append(g.Nodes, row(item.o))
 		deps := arr(obj(item.o, "spec"), "dependsOn")
+		if q.Descendants {
+			deps = nil
+			for _, d := range reverse[name(item.o)] {
+				deps = append(deps, d)
+			}
+		}
 		if item.depth >= q.Depth && len(deps) > 0 {
 			partial("DepthLimit")
 			continue
@@ -184,6 +234,13 @@ func (s *Service) graph(ctx context.Context, q GraphInput) (Graph, error) {
 					continue
 				}
 				o, e := s.get(ctx, stacks, n)
+				if q.Descendants && e == nil {
+					if uid(o) != dep["uid"] || str(meta(o), "resourceVersion") != dep["version"] {
+						e = Conflict
+					} else {
+						versions[n] = str(dep, "version")
+					}
+				}
 				seen[n] = e == nil
 				if e != nil {
 					partial(string(classify(e)))
@@ -193,7 +250,15 @@ func (s *Service) graph(ctx context.Context, q GraphInput) (Graph, error) {
 			}
 			if seen[n] {
 				from := name(item.o)
-				g.Edges = append(g.Edges, Edge{from, n})
+				if q.Descendants {
+					if versions[n] != dep["version"] {
+						partial("Stale")
+						continue
+					}
+					g.Edges = append(g.Edges, Edge{n, from})
+				} else {
+					g.Edges = append(g.Edges, Edge{from, n})
+				}
 				links[from] = append(links[from], n)
 			}
 		}
@@ -267,12 +332,38 @@ func (s *Service) requests(ctx context.Context, q RequestQuery) (History, error)
 
 type RequestInput struct {
 	Name string `json:"name"`
-	Kind string `json:"kind,omitempty" jsonschema:"run (default) or retry"`
+	Kind string `json:"kind,omitempty" jsonschema:"run (default), check or retry"`
 }
 
 func (s *Service) getRequest(ctx context.Context, q RequestInput) (Request, error) {
 	if q.Kind == "retry" {
 		return s.readRetry(ctx, q.Name)
+	}
+	if q.Kind == "check" {
+		o, e := s.get(ctx, checks, q.Name)
+		if e != nil {
+			return Request{}, e
+		}
+		v := request(o)
+		st := obj(o, "status")
+		if num(meta(o), "generation") < 1 || num(st, "observedGeneration") != num(meta(o), "generation") {
+			return v, nil
+		}
+		if obj(o, "spec")["operation"] != "Check" {
+			return Request{}, Conflict
+		}
+		v.Phase = "Unknown"
+		v.Observed = false
+		switch str(st, "phase") {
+		case "Waiting", "Running", "Succeeded", "Blocked", "Rejected", "Failed":
+			v.Phase = str(st, "phase")
+			v.Reason = code(str(st, "reason"))
+			v.Observed = true
+			v.Closure = closure(st)
+			v.Finished = timestamp(st, "finishedAt")
+			v.Workflow = workflow(str(st, "namespace"), str(st, "workflow"), str(st, "workflowUID"))
+		}
+		return v, nil
 	}
 	if q.Kind != "" && q.Kind != "run" {
 		return Request{}, Invalid
@@ -285,7 +376,7 @@ func (s *Service) getRequest(ctx context.Context, q RequestInput) (Request, erro
 }
 
 type OperationInput struct {
-	Kind     string `json:"kind" jsonschema:"run, reconcile or retry"`
+	Kind     string `json:"kind" jsonschema:"run, check, reconcile or retry"`
 	Name     string `json:"name" jsonschema:"Request name (slot name for reconcile)"`
 	UID      string `json:"uid" jsonschema:"Request UID from submission or named read"`
 	Sequence int64  `json:"sequence,omitempty" jsonschema:"Required for reconcile"`
@@ -301,7 +392,7 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 	if !opaque(q.UID) {
 		return Result{}, Invalid
 	}
-	if (q.Kind == "run" || q.Kind == "retry") && q.Sequence == 0 {
+	if (q.Kind == "run" || q.Kind == "retry" || q.Kind == "check") && q.Sequence == 0 {
 		r, e := s.getRequest(ctx, RequestInput{Name: q.Name, Kind: q.Kind})
 		if e != nil {
 			return Result{}, e
@@ -310,6 +401,10 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 			return Result{}, Conflict
 		}
 		v := Result{State: r.Phase, Request: &r}
+		if q.Kind == "check" {
+			v.Terminal = r.Observed && (r.Phase == "Succeeded" && r.Closure == "Confirmed" && r.Finished != "" && r.Workflow != nil && r.Workflow.UID != "" && (r.Reason == "NoChanges" || r.Reason == "ChangesDetected") || (r.Phase == "Rejected" || r.Phase == "Blocked") && r.Closure == "NotStarted")
+			return v, nil
+		}
 		if q.Kind == "retry" {
 			v.Terminal = s.retryTerminal(r)
 			return v, nil

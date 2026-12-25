@@ -21,32 +21,34 @@ import (
 )
 
 type Proposal struct {
-	Kind         string            `json:"kind" jsonschema:"run, reconcile or retry"`
-	ExecutionUID string            `json:"executionUID,omitempty" jsonschema:"Required only for retry. Pin the failed execution UID."`
-	Stack        string            `json:"stack"`
-	RequestName  string            `json:"requestName,omitempty" jsonschema:"Stable event name required for run"`
-	Overrides    map[string]string `json:"overrides,omitempty"`
-	SlotUID      string            `json:"slotUID,omitempty" jsonschema:"Current slot UID for reconcile"`
-	Previous     *int64            `json:"previousSequence,omitempty" jsonschema:"Observed slot sequence for reconcile"`
+	Kind         string `json:"kind" jsonschema:"run, check, reconcile or retry"`
+	ExecutionUID string `json:"executionUID,omitempty" jsonschema:"Required only for retry. Pin the failed execution UID."`
+	Stack        string `json:"stack"`
+	RequestName  string `json:"requestName,omitempty" jsonschema:"Stable event name required for run"`
+	Overrides    Object `json:"overrides,omitempty"`
+	SlotUID      string `json:"slotUID,omitempty" jsonschema:"Current slot UID for reconcile"`
+	Previous     *int64 `json:"previousSequence,omitempty" jsonschema:"Observed slot sequence for reconcile"`
 }
 type Review struct {
-	Retry           *RetryAttempt `json:"retry,omitempty"`
-	Contract        string        `json:"contract"`
-	Nonce           string        `json:"nonce"`
-	Expires         int64         `json:"expiresUnix"`
-	Cluster         string        `json:"cluster"`
-	Context         string        `json:"context"`
-	Namespace       string        `json:"namespace"`
-	Client          string        `json:"client"`
-	Principal       string        `json:"principal"`
-	PrincipalUID    string        `json:"principalUID"`
-	Target          Identity      `json:"target"`
-	ResourceVersion string        `json:"resourceVersion"`
-	Proposal        Proposal      `json:"operation"`
-	SlotVersion     string        `json:"slotVersion,omitempty"`
-	ExistingUID     string        `json:"existingUID,omitempty"`
-	Next            int64         `json:"nextSequence,omitempty"`
-	Impact          string        `json:"impact"`
+	Profile         *NativeProfile `json:"profile,omitempty"`
+	Check           Object         `json:"checkSpec,omitempty"`
+	Retry           *RetryAttempt  `json:"retry,omitempty"`
+	Contract        string         `json:"contract"`
+	Nonce           string         `json:"nonce"`
+	Expires         int64          `json:"expiresUnix"`
+	Cluster         string         `json:"cluster"`
+	Context         string         `json:"context"`
+	Namespace       string         `json:"namespace"`
+	Client          string         `json:"client"`
+	Principal       string         `json:"principal"`
+	PrincipalUID    string         `json:"principalUID"`
+	Target          Identity       `json:"target"`
+	ResourceVersion string         `json:"resourceVersion"`
+	Proposal        Proposal       `json:"operation"`
+	SlotVersion     string         `json:"slotVersion,omitempty"`
+	ExistingUID     string         `json:"existingUID,omitempty"`
+	Next            int64          `json:"nextSequence,omitempty"`
+	Impact          string         `json:"impact"`
 }
 type Prepared struct {
 	Summary Review `json:"summary"`
@@ -84,6 +86,13 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 		return r, Invalid
 	}
 	switch p.Kind {
+	case "check":
+		if !grant.Check || !grant.Native.valid() {
+			return r, Forbidden
+		}
+		if !nsValid(p.RequestName) || p.Previous != nil || p.SlotUID != "" || p.Overrides != nil {
+			return r, Invalid
+		}
 	case "retry":
 		if !s.retryPinned() {
 			return r, Unsupported
@@ -115,7 +124,7 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 	if e != nil {
 		return r, e
 	}
-	if resources[stacks.Resource] != "Served" || p.Kind == "run" && resources[runs.Resource] != "Served" || p.Kind == "reconcile" && resources[slots.Resource] != "Served" {
+	if p.Kind == "check" && resources[checks.Resource] != "Served" || resources[stacks.Resource] != "Served" || p.Kind == "run" && resources[runs.Resource] != "Served" || p.Kind == "reconcile" && resources[slots.Resource] != "Served" {
 		return r, Unsupported
 	}
 	if p.Kind == "retry" && !s.retrySupported(resources) {
@@ -138,10 +147,14 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 		if !opaque(r.SlotVersion) {
 			return r, Conflict
 		}
-	} else if p.Kind == "run" {
+	} else if p.Kind == "run" || p.Kind == "check" {
+		resource := runs
+		if p.Kind == "check" {
+			resource = checks
+		}
 		// Also enforces named GET permission. Existing records are compared
 		// against the full frozen spec at delivery, including on AlreadyExists.
-		if old, e := s.get(ctx, runs, p.RequestName); e != nil && e != Missing {
+		if old, e := s.get(ctx, resource, p.RequestName); e != nil && e != Missing {
 			return r, e
 		} else if e == nil {
 			r.ExistingUID = uid(old)
@@ -165,15 +178,32 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 		return r, Unsupported
 	}
 	if p.Kind == "run" {
-		if mode != "OnDemand" {
+		if mode != "OnDemand" && (grant.Native == nil || !grant.Native.Continuous) {
 			return r, Unsupported
 		}
-		if e := validateOverrides(spec, grant, p.Overrides); e != nil {
+		if e := validateRun(spec, grant, p.Overrides); e != nil {
 			return r, e
 		}
 	}
 	r.Cluster, r.Context, r.Namespace = s.Cluster, s.Context, s.Namespace
 	r.Contract = "iacstack-mcp/consent/v1"
+	if (p.Kind == "run" || p.Kind == "check") && grant.Native != nil {
+		caps := obj(obj(o, "status"), "capabilities")
+		if !grant.Native.valid() || caps["version"] != "v1" || caps["engine"] != grant.Native.Engine || caps["integrationHash"] != grant.Native.Integration || num(caps, "generation") != grant.Generation || !pinPattern.MatchString(str(caps, "intentHash")) || !valid(str(caps, "alias")) {
+			return r, Unsupported
+		}
+		r.Profile, r.Contract = grant.Native, consentV2
+		if p.Kind == "check" {
+			if mode == "OnDemand" || caps["check"] != true || !pinPattern.MatchString(str(caps, "resolutionHash")) {
+				return r, Unsupported
+			}
+			r.Check = runSpec(r)
+			r.Check["operation"] = "Check"
+			for _, k := range []string{"alias", "intentHash", "integrationHash", "resolutionHash"} {
+				r.Check[k] = caps[k]
+			}
+		}
+	}
 	r.Principal, r.PrincipalUID = c.Username, c.UserUID
 	r.Client = c.Client + "@" + c.ClientVersion
 	r.Proposal = p
@@ -199,6 +229,9 @@ func (s *Service) prepare(ctx context.Context, p Proposal) (Prepared, error) {
 	r, e := s.snapshot(ctx, p)
 	if e != nil {
 		return Prepared{}, e
+	}
+	if !r.ValidContract() {
+		return Prepared{}, Invalid
 	}
 	r.Nonce = rand.Text()
 	r.Expires = time.Now().Add(2 * time.Minute).Unix()
@@ -249,7 +282,7 @@ func (s *Service) submit(kind string) endpoint[Confirmation, Delivery] {
 			return Delivery{}, Conflict
 		}
 		switch kind {
-		case "run", "retry":
+		case "run", "retry", "check":
 			return s.createImmutable(ctx, r)
 		case "reconcile":
 			return s.increment(ctx, r)
@@ -284,6 +317,9 @@ func match(o Object, r Review) bool {
 	if v := obj(spec, "runtimeOverrides"); v != nil && len(v) == 0 {
 		delete(spec, "runtimeOverrides")
 	}
+	if r.Profile != nil {
+		return sameJSON(spec, runSpec(r))
+	}
 	return reflect.DeepEqual(spec, runSpec(r))
 }
 
@@ -306,6 +342,12 @@ func (s *Service) reserve(name string) error {
 func (s *Service) createImmutable(ctx context.Context, r Review) (Delivery, error) {
 	n, resource, spec, matches := r.Proposal.RequestName, runs, runSpec(r), match
 	ledgerKey := n
+	if r.Proposal.Kind == "check" {
+		resource, spec, ledgerKey = checks, r.Check, "check/"+n
+		matches = func(o Object, r Review) bool {
+			return meta(o)["deletionTimestamp"] == nil && sameJSON(obj(o, "spec"), r.Check)
+		}
+	}
 	if r.Proposal.Kind == "retry" {
 		n, resource, spec, matches = r.Retry.requestName(), retries, retrySpec(r), retryMatches
 		ledgerKey = "retry/" + n

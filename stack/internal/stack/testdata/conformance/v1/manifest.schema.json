@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "required": [
+    "schema",
+    "cases"
+  ],
+  "properties": {
+    "schema": {
+      "const": "iacstack-conformance/v1"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 30,
+      "items": {
+        "type": "object",
+        "required": [
+          "case",
+          "variant",
+          "clock",
+          "consumers",
+          "operation",
+          "profile",
+          "engines",
+          "proof",
+          "input",
+          "expected",
+          "inputSHA256",
+          "expectedSHA256"
+        ]
+      }
+    }
+  }
+}

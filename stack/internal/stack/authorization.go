@@ -29,6 +29,9 @@ type Operations struct {
 	Targets       map[string]Grant `json:"targets"`
 }
 type Grant struct {
+	Check      bool                `json:"check,omitempty"`
+	Native     *NativeProfile      `json:"native,omitempty"`
+	Typed      map[string][]any    `json:"typedOverrides,omitempty"`
 	Retry      bool                `json:"retry,omitempty"`
 	UID        string              `json:"uid"`
 	Generation int64               `json:"generation"`
@@ -59,7 +62,7 @@ func (c *Operations) validate() bool {
 		return false
 	}
 	for n, g := range c.Targets {
-		if !valid(n) || !opaque(g.UID) || g.Generation <= 0 || g.Revision != "" && !opaque(g.Revision) || !g.Run && !g.Reconcile && !g.Retry || len(g.Impact) < 1 || len(g.Impact) > 240 {
+		if !valid(n) || !opaque(g.UID) || g.Generation <= 0 || g.Revision != "" && !opaque(g.Revision) || !g.Run && !g.Reconcile && !g.Retry && !g.Check || (g.Check || g.Native != nil || g.Typed != nil) && !g.Native.valid() || len(g.Impact) < 1 || len(g.Impact) > 240 {
 			return false
 		}
 	}
@@ -90,6 +93,8 @@ func (s *Service) authorize(ctx context.Context, p Proposal) error {
 		res, verb, n = slots, "patch", p.Stack
 	} else if p.Kind == "retry" {
 		res = retries
+	} else if p.Kind == "check" {
+		res = checks
 	}
 	a := Object{"namespace": s.Namespace, "group": group, "version": "v1alpha1", "resource": res.Resource, "name": n, "verb": verb}
 	st, e = s.review(ctx, "authorization.k8s.io", "selfsubjectaccessreviews", "SelfSubjectAccessReview", Object{"resourceAttributes": a})

@@ -51,6 +51,13 @@ func (s *Service) nodes(ctx context.Context, q EvidenceInput) (Object, *Workflow
 	if w.Namespace != s.WorkflowNamespace {
 		return nil, nil, Forbidden
 	}
+	if a.engine == "tekton" {
+		nodes, e := s.tektonNodes(ctx, q, w)
+		return nodes, w, e
+	}
+	if a.engine != "" && a.engine != "argo" {
+		return nil, nil, Unsupported
+	}
 	o, e := s.get(ctx, workflows, w.Name)
 	if e != nil {
 		return nil, nil, e
@@ -135,6 +142,9 @@ func (s *Service) artifacts(ctx context.Context, q NodeInput) (Artifacts, error)
 	if e != nil {
 		return Artifacts{}, e
 	}
+	if n["type"] == "TaskRun" || n["type"] == "CustomRun" {
+		return Artifacts{}, Unsupported
+	}
 	a := Artifacts{Workflow: *w, Node: q.Node, Names: []string{}}
 	for _, v := range arr(obj(n, "outputs"), "artifacts") {
 		art, _ := v.(Object)
@@ -200,6 +210,9 @@ func (s *Service) logs(ctx context.Context, q LogInput) (Logs, error) {
 	n, w, e := s.node(ctx, q.NodeInput)
 	if e != nil {
 		return Logs{}, e
+	}
+	if n["type"] == "TaskRun" {
+		return s.taskLogs(ctx, q, n, w)
 	}
 	if str(n, "type") != "Pod" {
 		return Logs{}, Unsupported

@@ -1,0 +1,7 @@
+{
+  "action": "none",
+  "effect": "none",
+  "reason": "Valid",
+  "observation": true,
+  "canonical": "{\"array\":[443,8443],\"empty\":\"\",\"enabled\":false,\"n\":0,\"name\":\"007\",\"obj\":{\"a\":1.25,\"é\":\"\\u003c\\u003e\\u0026\"},\"text\":\"false\"}"
+}

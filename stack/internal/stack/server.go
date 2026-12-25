@@ -76,14 +76,22 @@ func (s *Service) Server() *Server {
 				return
 			}
 			add(m, "prepare_operation", "Prepare a two-minute ticket for an independent human reviewer. No submission.", true, s.prepare)
-			var run, reconcile, retry bool
+			var run, reconcile, retry, checkEnabled bool
 			for _, g := range c.Targets {
 				run = run || g.Run
+				checkEnabled = checkEnabled || g.Check && g.Native.valid()
 				reconcile = reconcile || g.Reconcile
 				retry = retry || g.Retry
 			}
+			if checkEnabled {
+				resources, e := s.discovery(ctx)
+				checkEnabled = e == nil && resources[checks.Resource] == "Served" && s.authorize(ctx, Proposal{Kind: "check"}) == nil
+				if checkEnabled {
+					add(m, "request_check", "Submit one independently signed, isolated read-only inspection.", false, s.submit("check"))
+				}
+			}
 			if run {
-				add(m, "request_run", "Submit one signed OnDemand request. Never use a new name to recover uncertainty.", false, s.submit("run"))
+				add(m, "request_run", "Submit one signed run request. Never use a new name to recover uncertainty.", false, s.submit("run"))
 			}
 			if reconcile {
 				add(m, "request_reconciliation", "Submit one signed slot increment. Never increment again to recover uncertainty.", false, s.submit("reconcile"))
@@ -94,7 +102,7 @@ func (s *Service) Server() *Server {
 					retryEnabled.Store(true)
 				}
 			}
-			enabled.Store(run || reconcile || retryEnabled.Load())
+			enabled.Store(run || checkEnabled || reconcile || retryEnabled.Load())
 		},
 	})
 	add(m, "capabilities", "Configured features and served API resources. Kubernetes enforces access on every call.", true, func(ctx context.Context, _ Empty) (Capabilities, error) {
@@ -113,13 +121,13 @@ func (s *Service) Server() *Server {
 	})
 	add(m, "list_stacks", "Fleet summary with page counts. Follow next even on empty filtered pages.", true, s.fleet)
 	add(m, "get_stack_status", "Current condition, drift, approval, attempt and independent reconcile slot.", true, s.status)
-	add(m, "get_stack_dependencies", "Declared prerequisites. Only visible edges, with partial results.", true, s.graph)
+	add(m, "get_stack_dependencies", "Declared prerequisites or potential descendants. Only visible edges, with partial results.", true, s.graph)
 	add(m, "list_requests", "Retained individual requests. Supply stack for UID-bound history plus current attempt and latest reconcile receipt.", true, s.requests)
-	add(m, "get_request", "Read a named run or development retry request without its inputs.", true, s.getRequest)
+	add(m, "get_request", "Read a named run, check or development retry request without its inputs.", true, s.getRequest)
 	add(m, "get_operation_result", "Read once by UID. For reconcile also pin sequence.", true, s.result)
 	add(m, "get_policy_summary", "Controller decision bound to this attempt, if recorded.", true, s.policy)
-	add(m, "get_execution_steps", "Inspect the exact current Workflow and node IDs.", true, s.steps)
+	add(m, "get_execution_steps", "Inspect bound Argo nodes or Tekton child identities.", true, s.steps)
 	add(m, "list_artifact_refs", "List allowed output names only, never URLs or contents.", true, s.artifacts)
-	add(m, "get_execution_logs", "Sanitized main container tail. Unrecognized lines are suppressed.", true, s.logs)
+	add(m, "get_execution_logs", "Sanitized Argo main or unambiguous Tekton step tail. Unrecognized lines are suppressed.", true, s.logs)
 	return m
 }

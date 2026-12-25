@@ -71,6 +71,9 @@ type Workflow struct {
 	UID       string `json:"uid,omitempty"`
 }
 type Row struct {
+	RemediationBlocker string       `json:"remediationBlocker,omitempty"`
+	Observation        *Observation `json:"driftObservation,omitempty"`
+	Review             string       `json:"reviewBinding,omitempty"`
 	Identity
 	Condition
 	State    string    `json:"state"`
@@ -87,7 +90,17 @@ func workflow(ns, n, id string) *Workflow {
 	return &Workflow{ns, n, clean(id)}
 }
 func row(o Object) Row {
+	return rowAt(o, time.Now())
+}
+func rowAt(o Object, now time.Time) Row {
 	r := Row{Identity: identity(o), State: "unknown"}
+	if obj(o, "status")["driftObservation"] != nil {
+		v := driftEvidence(o, now)
+		r.Observation = &v
+	}
+	if obj(obj(o, "status"), "execution")["reviewBinding"] != nil {
+		r.Review = reviewState(o, now)
+	}
 	st := obj(o, "status")
 	x := obj(st, "execution")
 	if d, ok := st["driftPending"].(bool); ok {
@@ -113,7 +126,7 @@ func row(o Object) Row {
 	}
 	if r.Since != "" {
 		t, _ := time.Parse(time.RFC3339, r.Since)
-		age := max(int64(0), int64(time.Since(t).Seconds()))
+		age := max(int64(0), int64(now.Sub(t).Seconds()))
 		r.Age = &age
 	}
 	if state, ok := states[r.Type]; ok {
@@ -122,8 +135,23 @@ func row(o Object) Row {
 	if r.State == "pending" && r.Reason == "Suspended" {
 		r.State = "suspended"
 	}
-	if r.State == "waiting" && x["finishedAt"] == nil && obj(x, "approval")["pending"] == true && str(x, "approvalState") == "Pending" {
+	if (r.Review == "" || r.Review == "Current") && r.State == "waiting" && x["finishedAt"] == nil && obj(x, "approval")["pending"] == true && str(x, "approvalState") == "Pending" {
 		r.State = "approval"
+	}
+	if r.Observation != nil && r.Observation.State == "Detected" {
+		r.RemediationBlocker = "Unknown"
+		if r.Current != nil && *r.Current {
+			switch {
+			case r.State == "approval" && r.Review == "Current":
+				r.RemediationBlocker = "Approval"
+			case r.Type == "ExecutionWaiting" && r.Reason == "WaitingForDriftRemediationWindow":
+				r.RemediationBlocker = "Window"
+			case r.Type == "ReconcilePending" && r.Reason == "DependencyBlocked":
+				r.RemediationBlocker = "Dependency"
+			case r.Type == "Failed":
+				r.RemediationBlocker = "Failure"
+			}
+		}
 	}
 	wfUID := ""
 	if r.Reason != "ExecutionMissing" && r.Reason != "InvalidExecution" && num(x, "sequence") > 0 && str(obj(x, "intent"), "uid") == r.UID {
@@ -139,6 +167,9 @@ type Policy struct {
 	ReportRef string `json:"reportRef,omitempty"`
 }
 type Attempt struct {
+	engine             string
+	Controls           *Controls `json:"controls,omitempty"`
+	NextWindow         string    `json:"nextAllowedWindow,omitempty"`
 	Closure            string    `json:"closure,omitempty"`
 	RetryEligible      *bool     `json:"retryEligible,omitempty"`
 	RetryBlockedReason string    `json:"retryBlockedReason,omitempty"`
@@ -171,8 +202,11 @@ func (s *Service) attempt(o Object, r Row) *Attempt {
 		return nil
 	}
 	a := &Attempt{Sequence: num(x, "sequence"), Phase: code(str(x, "phase")), Trigger: code(str(x, "trigger")), Result: code(str(x, "result")), Approval: code(str(x, "approvalState")), Workflow: r.Workflow, Scheduled: timestamp(x, "scheduledAt"), Finished: timestamp(x, "finishedAt"), Revision: clean(str(in, "revisionAnnotation")), Generation: num(in, "generation")}
+	a.engine = str(obj(x, "integration"), "engine")
 	a.Duration = duration(a.Scheduled, a.Finished)
 	a.Closure = closure(x)
+	a.Controls = controls(o, r)
+	a.NextWindow = timestamp(x, "nextAllowedWindow")
 	if eligible, ok := x["retryEligible"].(bool); ok {
 		a.RetryEligible = &eligible
 	}
