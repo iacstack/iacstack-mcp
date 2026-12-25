@@ -11,7 +11,7 @@ import (
 )
 
 func TestScheduleReviewContract(t *testing.T) {
-	raw, err := os.ReadFile("testdata/conformance/review-v1.json")
+	raw, err := os.ReadFile("testdata/review-v1.json")
 	if err != nil || fmt.Sprintf("%x", sha256.Sum256(raw)) != "b785ee629d4f65e91b6f905891cc47ee85baa0dd54df56ebdaac06722c18a0f9" {
 		t.Fatal("review fixture changed", err)
 	}
