@@ -2,6 +2,8 @@
 
 This Go module builds independently from the controller. It uses the official MCP Go SDK and Kubernetes client-go. Its only runtime transport is stdio.
 
+The 0.2.0 development build targets the Controller v0.8.0 contract. Its `capabilities` response reports the server version. The existing `compatibleController` field identifies the historical v0.5.0 API baseline. It cannot establish the connected version or qualify a new runtime. Verify exact deployment pins and reader coverage independently.
+
 | Path | Responsibility |
 | --- | --- |
 | cmd/iacstack-mcp | Start one server with an explicit profile and kubeconfig |

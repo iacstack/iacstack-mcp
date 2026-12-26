@@ -1,6 +1,26 @@
 # Build and release controls
 
-Use a clean checkout on Linux amd64 with Git, Go 1.27.5, Bash, GNU coreutils, GNU tar, gzip, curl and Python 3.11+. The build uses only tracked files from HEAD. VERSION is authoritative; scripts/version.sh check validates generated constants in independently buildable modules. Change only for an approved release. The version constants are tested by both console smoke checks. Each archive has its own notices for linked package trees and the Go distribution. The Gate CLI and upstream policies stay separate.
+Use a clean checkout on Linux amd64 with Git, Go 1.27.5, Bash, GNU coreutils, GNU tar, gzip, curl and Python 3.11+. The build uses only tracked files from HEAD. Each archive has notices for linked package trees and the Go distribution. The Gate CLI and upstream policies stay separate.
+
+## Local Stack development
+
+Root VERSION remains the repository and Gate version. Stack uses stack/VERSION. Run `bash scripts/version.sh generate stack` after an approved Stack version change and commit the generated constant before packaging. See [ADR 0009](../docs/adr/0009-local-component-versions.md).
+
+```sh
+bash scripts/version.sh check
+bash scripts/version.sh print stack
+bash scripts/version.sh print policy-gate
+python3 -B -m unittest discover -s scripts -p test_component_versions.py
+out=$(mktemp -d)
+bash scripts/package.sh "$out/stack" --local-component stack
+python3 -I scripts/smoke_stack_local.py "$out/stack"
+```
+
+Use Python 3.12+ for the local smoke (tar extraction filters). The local selector accepts one module per new directory. The Stack smoke reads capabilities using offline discovery. It provides no live Controller evidence. Keep these archives private and outside distribution.
+
+## Joint release contract
+
+Joint packaging requires identical versions. While they differ the following path is blocked pending a separate distribution decision.
 
 ```sh
 out=$(mktemp -d)

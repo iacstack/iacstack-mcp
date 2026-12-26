@@ -15,3 +15,4 @@ These retrospective records document established product design decisions as of 
 See [release scope](../../RELEASE.md), [qualification](../../QUALIFICATION.md) and [contract backlog](../../ROADMAP.md) for current evidence and unapproved proposals.
 
 - [ADR 0008 · stack-typed-requests-and-evidence](0008-stack-typed-requests-and-evidence.md) · Accepted
+- [ADR 0009 · Local component versions](0009-local-component-versions.md) · Accepted for development
