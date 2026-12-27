@@ -6,8 +6,14 @@ cd "$(dirname "$0")/.."
 root=$PWD
 bash scripts/version.sh check
 modules=(stack policy-gate)
+channel=joint
 if [[ $# == 3 && "$2" == --local-component && ( "$3" == stack || "$3" == policy-gate ) ]]; then
   modules=("$3")
+  channel=local-development
+elif [[ $# == 2 && "$2" == --release-stack ]]; then
+  modules=(stack)
+  channel=stack-release
+  [[ $(bash scripts/version.sh print stack) == 0.2.0 && $(bash scripts/version.sh print policy-gate) == 0.1.0 ]]
 elif [[ $# == 1 ]]; then
   # Never label divergent binaries with the same repository release version.
   joint=$(bash scripts/version.sh print)
@@ -49,9 +55,14 @@ for module in "${modules[@]}"; do
   stage="$work/$name"
   mkdir -p "$stage/bin" "$stage/$module"
   cp LICENSE "$stage/"
-  if [[ $# == 3 ]]; then
+  if [[ "$channel" == local-development ]]; then
     printf '%s %s local development build only. Not qualified for distribution.\n' "$server" "$version" > "$stage/DEVELOPMENT.txt"
     printf '%s\n' "${version#v}" > "$stage/$module/VERSION"
+  elif [[ "$channel" == stack-release ]]; then
+    cp stack/RELEASE.md "$stage/"
+    cp stack/VERSION "$stage/stack/"
+    cp stack/e2e/recipe/Dockerfile "$stage/stack/Runner.Dockerfile"
+    cp stack/e2e/plugin085.sh "$stage/stack/"
   else
     cp RELEASE.md "$stage/"
   fi
@@ -68,8 +79,8 @@ for module in "${modules[@]}"; do
     cp policy-gate/examples/profile.json "$stage/policy-gate/examples/"
   fi
   printf 'server=%s\nversion=%s\ncommit=%s\nplatform=linux/amd64\n' "$server" "$version" "$rev" > "$stage/BUILD"
-  if [[ $# == 3 ]]; then
-    printf 'component=%s\ntree=%s\nchannel=local-development\n' "$module" "$tree" >> "$stage/BUILD"
+  if [[ "$channel" != joint ]]; then
+    printf 'component=%s\ntree=%s\nchannel=%s\n' "$module" "$tree" "$channel" >> "$stage/BUILD"
   fi
   (
     cd "$module"

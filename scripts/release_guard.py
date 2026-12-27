@@ -51,17 +51,21 @@ def candidate_evidence(run, artifact, sha, run_id, artifact_id):
             and source.get("head_branch") == "main" and source.get("head_sha") == sha,
             "wrong, expired or unbound candidate artifact")
 
-def expected_archives(version):
+def expected_archives(version, stack_only=False):
     require(re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version), "invalid VERSION")
+    if stack_only:
+        require(version == "0.2.0", "unreviewed Stack version")
+        return {f"iacstack-mcp_v{version}_linux_amd64.tar.gz"}
     return {f"{name}_v{version}_linux_amd64.tar.gz" for name in ("iacstack-mcp", "iac-policy-gate-mcp")}
 
-def draft_assets(drafts, sha, version, notes):
-    expected = expected_archives(version) | {"SHA256SUMS"}
+def draft_assets(drafts, sha, version, notes, stack_only=False):
+    expected = expected_archives(version, stack_only) | {"SHA256SUMS"}
+    title = "IaC Stack MCP" if stack_only else "IaC Stack MCP and IaC Policy Gate MCP"
     require(isinstance(drafts, list) and len(drafts) == 1, "missing or ambiguous release draft")
     draft = drafts[0]
     require(draft.get("draft") is True and draft.get("prerelease") is False
             and draft.get("target_commitish") == sha and draft.get("tag_name") == f"v{version}"
-            and draft.get("name") == f"IaC Stack MCP and IaC Policy Gate MCP v{version}"
+            and draft.get("name") == f"{title} v{version}"
             and (draft.get("body") or "").rstrip() == notes.rstrip(), "draft identity mismatch")
     names = []
     for asset in draft.get("assets", []):
@@ -71,8 +75,8 @@ def draft_assets(drafts, sha, version, notes):
         names.append(name)
     return names
 
-def archives(directory, version):
-    expected = expected_archives(version)
+def archives(directory, version, stack_only=False):
+    expected = expected_archives(version, stack_only)
     files = list(directory.iterdir())
     require({p.name for p in files} == expected | {"SHA256SUMS"}
             and all(p.is_file() and not p.is_symlink() for p in files), "unexpected or unsafe archive files")
@@ -99,12 +103,12 @@ def main():
     elif mode == "candidate":
         sha, run_id, artifact_id, run_file, artifact_file = args
         candidate_evidence(json.loads(Path(run_file).read_text()), json.loads(Path(artifact_file).read_text()), sha, run_id, artifact_id)
-    elif mode == "draft":
+    elif mode in ("draft", "stack-draft"):
         sha, version, notes_file = args
-        for name in draft_assets(json.load(sys.stdin), sha, version, Path(notes_file).read_text()):
+        for name in draft_assets(json.load(sys.stdin), sha, version, Path(notes_file).read_text(), mode == "stack-draft"):
             print(name)
-    elif mode == "archives":
-        archives(Path(args[0]), args[1])
+    elif mode in ("archives", "stack-archives"):
+        archives(Path(args[0]), args[1], mode == "stack-archives")
     else:
         raise ValueError("invalid guard")
 if __name__ == "__main__":
