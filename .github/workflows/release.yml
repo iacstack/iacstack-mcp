@@ -59,6 +59,13 @@ jobs:
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq length) == 0 ]]
       - name: Build independent archives and test actual installations
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$(cat stack/VERSION)" != "$(cat policy-gate/VERSION)" ]]; then
+            python3 -B -m unittest discover -s scripts -p 'test_component_versions.py'
+            bash scripts/package.sh "$RUNNER_TEMP/dist-stack" --local-component stack
+            bash stack/e2e/plugin085.sh "$RUNNER_TEMP/pinned"
+            python3 -B scripts/smoke_stack_local.py "$RUNNER_TEMP/dist-stack" "$RUNNER_TEMP/pinned/kubectl-iacstack"
+            exit 0
+          fi
           bash scripts/package.sh "$RUNNER_TEMP/dist"
           bash scripts/smoke.sh "$RUNNER_TEMP/dist"
       - name: Compile Linux arm64 only

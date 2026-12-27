@@ -33,6 +33,10 @@ func TestRetryKind(t *testing.T) {
 		return strings.TrimSpace(string(b))
 	}
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	pin, mode := candidate, "Development"
+	if os.Getenv("STACK_MCP_085") == dir {
+		pin, mode = "3234ab12ce710f58af09a306e59cb2697152bfac", "Enabled"
+	}
 	der, _ := x509.MarshalPKIXPublicKey(pub)
 	connect := func(t *testing.T, actor, stackName, revision string) client {
 		actorFile := "uid"
@@ -46,6 +50,9 @@ func TestRetryKind(t *testing.T) {
 			Operations: &stack.Operations{Ledger: t.TempDir(), Client: "stack-console", ClientVersion: "1", Reviewer: base64.StdEncoding.EncodeToString(der),
 				Username: "system:serviceaccount:day2-operations:" + actor, UserUID: read(actorFile),
 				Targets: map[string]stack.Grant{stackName: {Retry: true, Generation: 1, UID: read(stackName + "-uid"), Revision: "probe-v1", Impact: "Retry the local pre-claim failure without changing inputs"}}}}
+		if revision == pin && mode == "Enabled" {
+			cfg.ControllerVersion = "v0.8.5"
+		}
 		file := filepath.Join(t.TempDir(), "profile")
 		b, _ := json.Marshal(cfg)
 		if e := os.WriteFile(file, b, 0600); e != nil {
@@ -62,8 +69,8 @@ func TestRetryKind(t *testing.T) {
 	}
 	for _, n := range []string{"continuous", "individual"} {
 		t.Run(n, func(t *testing.T) {
-			c := connect(t, "operator", n, candidate)
-			if !slices.Contains(c.tools(), "request_retry") || slices.Contains(c.tools(), "request_run") || c.call("capabilities", M{}, false)["manualRetry"] != "Development" {
+			c := connect(t, "operator", n, pin)
+			if !slices.Contains(c.tools(), "request_retry") || slices.Contains(c.tools(), "request_run") || c.call("capabilities", M{}, false)["manualRetry"] != mode {
 				t.Fatal("retry discovery")
 			}
 			old := connect(t, "operator", n, "")
@@ -86,12 +93,12 @@ func TestRetryKind(t *testing.T) {
 			uid := prev["workflow"].(M)["uid"]
 			p := M{"kind": "retry", "stack": n, "executionUID": uid}
 			old.call("prepare_operation", p, true)
-			reader := connect(t, "reader", n, candidate)
+			reader := connect(t, "reader", n, pin)
 			if slices.Contains(reader.tools(), "request_retry") || reader.call("capabilities", M{}, false)["manualRetry"] != "ReadOnly" {
 				t.Fatal("retry granted to a read-only actor")
 			}
 			reader.call("prepare_operation", p, true)
-			mismatch := connect(t, "mismatch", n, candidate)
+			mismatch := connect(t, "mismatch", n, pin)
 			if slices.Contains(mismatch.tools(), "request_retry") {
 				t.Fatal("trusted a mismatched principal UID")
 			}
@@ -123,7 +130,7 @@ func TestRetryKind(t *testing.T) {
 					time.Sleep(2 * time.Second)
 				}
 				admin("create", "rolebinding", "transient-retry", "--role=retry", "--serviceaccount=day2-operations:reader")
-				transient := connect(t, "reader", n, candidate)
+				transient := connect(t, "reader", n, pin)
 				if !slices.Contains(transient.tools(), "request_retry") {
 					t.Fatal("temporary grant not observed")
 				}
@@ -140,7 +147,7 @@ func TestRetryKind(t *testing.T) {
 				t.Log("retry create revoked after signing, Forbidden and original eligible failure preserved")
 			}
 			a := sign(c)
-			second := connect(t, "operator", n, candidate)
+			second := connect(t, "operator", n, pin)
 			b := sign(second)
 			c.call("request_retry", M{"nonce": a.Nonce, "signature": "forged"}, true)
 			second.call("request_retry", a, true)

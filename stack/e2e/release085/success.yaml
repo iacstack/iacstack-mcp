@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata: {name: lab-public, namespace: argo-workflows}
+spec:
+  serviceAccountName: iacstack-quickstart
+  entrypoint: observe
+  arguments:
+    parameters: [{name: intent}]
+  templates:
+    - name: observe
+      outputs:
+        parameters:
+          - name: execution-binding
+            globalName: execution-binding
+            valueFrom: {path: /tmp/resolved-source}
+          - name: execution-result
+            globalName: execution-result
+            valueFrom: {path: /tmp/execution-result}
+      container:
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
+        imagePullPolicy: Never
+        command: [bash, -ec]
+        args:
+          - |
+            iacstack resolve --reference probe-v1 --binding lab-only
+            printf '%s' '{"tier":"small","hidden":"unlisted"}' > /tmp/values.json
+            iacstack result --outcome NoChanges --output-values-file /tmp/values.json --collect-execution-data
+        env:
+          - {name: INTENT, value: "{{workflow.parameters.intent}}"}
+          - {name: WORKFLOW, value: "{{workflow.name}}"}
+          - {name: LAB_TOOL, value: "tofu"}
+---
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata: {name: public-test, namespace: platform-system}
+spec:
+  workflowRef: {name: lab-public}
+  sourceRef: {repository: local, path: probe, version: probe-v1}
+  reconciliation: {mode: Continuous, retryPolicy: {strategy: None}}
+  outputs: [tier, hidden]
+  executionData: [LAB_TOOL]
+  lifecycle: {deletionPolicy: Retain}

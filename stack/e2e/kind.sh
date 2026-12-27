@@ -4,11 +4,11 @@
 set -euo pipefail
 umask 077
 case "${1:-released}" in
-  released|candidate) lane="${1:-released}" ;;
+  released|candidate|release085) lane="${1:-released}" ;;
   candidate-day2) lane=candidate ;;
   *) exit 2 ;;
 esac
-unset STACK_MCP_RETRY_KIND
+unset STACK_MCP_RETRY_KIND STACK_MCP_085
 cd "$(dirname "$0")/.."
 [[ "$(uname -sm)" == "Linux x86_64" ]]
 for bin in go kind kubectl helm docker curl sha256sum; do command -v "$bin" >/dev/null; done
@@ -37,6 +37,15 @@ kind create cluster --name "$id" --kubeconfig "$KUBECONFIG" --image kindest/node
 [[ "$(kubectl config current-context)" == "$CONTEXT" ]]
 hc() { helm --kube-context "$CONTEXT" --kubeconfig "$KUBECONFIG" "$@"; }
 kc() { kubectl --context "$CONTEXT" --kubeconfig "$KUBECONFIG" "$@"; }
+if [[ "$lane" == release085 ]]; then
+  source e2e/release085/bootstrap.sh
+  source e2e/release085/install.sh
+  bash e2e/plugin085.sh "$LAB/plugin"
+  CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -o "$LAB/bin/console" ./examples/client
+  python3 -B e2e/offline085.py "$LAB/bin/iacstack-mcp" "$LAB/bin/console" "$LAB/plugin/kubectl-iacstack" "$KUBECONFIG" "$CONTEXT"
+  STACK_MCP_KIND="$LAB" STACK_MCP_RETRY_KIND="$LAB" STACK_MCP_085="$LAB" go test -v -count=1 -timeout=22m -run '^Test(Kind|RetryKind|Release085)$' ./e2e
+  exit 0
+fi
 hc install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
   --version 2.0.20 -n argo-workflows --create-namespace --set server.enabled=false --wait --timeout 5m
 if [[ "$lane" == released ]]; then

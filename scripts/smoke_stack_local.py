@@ -66,4 +66,7 @@ with tempfile.TemporaryDirectory() as work:
     assert cap["version"] == version and cap["operationsConfigured"] is False
     assert cap["discovery"]["status"] == "Unavailable"
     assert cap["manualRetry"] == "Unsupported"
+    if len(sys.argv) == 3:
+        subprocess.run([sys.executable, "-B", repo / "stack/e2e/offline085.py",
+                        binaries / "iacstack-mcp", binaries / "stack-console", sys.argv[2]], check=True)
     print(f"Stack {version} local archive {digest}: identity, notices, binaries and stdio OK")
