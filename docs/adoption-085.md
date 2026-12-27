@@ -1,4 +1,4 @@
-# Stack MCP 0.2.0 candidate · Controller v0.8.5
+# Stack MCP 0.2.0 · Controller v0.8.5
 
 [Português](#português) · [Design](design/stack-adoption-085.md) · [Versions and evidence](qualification-085.md) · [Remaining work](../ROADMAP.md)
 
@@ -6,7 +6,7 @@
 
 ### Start without a cluster
 
-Use a local Linux amd64 account, Go 1.27.5, an executable private temporary workspace under `/tmp` and a kernel supporting `openat2`. From the repository root, build and ask the official SDK console for the first guide. No model provider or Kubernetes configuration is required.
+Use Linux amd64 with a private executable workspace under `/tmp` and a kernel supporting `openat2`. Follow the [package instructions](../stack/RELEASE.md) and run the console from the unpacked directory. To build from source with Go 1.27.5 instead, include the first three lines below, starting at the repository root. No model provider or Kubernetes configuration is required.
 
 ```sh
 cd stack
@@ -23,25 +23,25 @@ Omit `topic` for all ten entries. Each points to a frozen source. The offline ca
 
 ### Generate or adapt a workflow
 
-The [official plugin](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) is independently licensed and distributed. In the source checkout, from `stack/`, the helper downloads the Linux amd64 release to a **new** directory and verifies the pinned checksum manifest, ZIP and extracted file. It requires curl, unzip and sha256sum. The server never downloads dependencies.
+The [official plugin](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) is independently licensed and distributed. From the unpacked package the helper downloads the Linux amd64 release to a **new** directory and verifies the pinned checksum manifest, ZIP and extracted file. It requires curl, unzip and sha256sum. The server never downloads dependencies. First set `TF_RUNNER` and `TOFU_RUNNER` to [reviewed compatible image references](runner-020.md). You can omit an unused tool and its flag. For a source build, use `e2e/plugin085.sh` instead of `stack/plugin085.sh`.
 
 ```sh
 work=$(mktemp -d)
-bash e2e/plugin085.sh "$work/plugin"
+bash stack/plugin085.sh "$work/plugin"
 cli="$work/plugin/kubectl-iacstack"
-bin/stack-console -server "$PWD/bin/iacstack-mcp" -offline -cli "$cli" <<'EOF'
+bin/stack-console -server "$PWD/bin/iacstack-mcp" -offline -cli "$cli" -terraform-runner "${TF_RUNNER:?}" -opentofu-runner "${TOFU_RUNNER:?}" <<'EOF'
 {"name":"generate_workflow","arguments":{"name":"review-argo","engine":"argo","tool":"terraform","preset":"manual-approval"}}
-{"name":"generate_workflow","arguments":{"name":"review-tekton","engine":"tekton","tool":"opentofu","preset":"policy-gate"}}
+{"name":"generate_workflow","arguments":{"name":"review-tekton","engine":"tekton","tool":"opentofu","preset":"manual-approval"}}
 EOF
 ```
 
-The response contains `workflowYAML`, `exampleYAML`, `lockYAML`, workflow SHA-256, CLI exit codes and distinct proofs. The default manual preset adds a human gate. The policy preset delegates evaluation. The `direct-apply` preset describes a workflow without business review. Generation runs no workflow. PVC only. The generator's reference runner is **unpublished**. Review its pinned scripts, storage, claim support, ServiceAccount, Git readers and policy bindings independently. Choose your own reviewed immutable runner through the [public generator](https://github.com/iacstack/iac-stack-controller/blob/3234ab12ce710f58af09a306e59cb2697152bfac/docs/generate-workflow.md) before registration.
+The response contains `workflowYAML`, `exampleYAML`, `lockYAML`, workflow SHA-256, CLI exit codes and distinct proofs. The default manual preset adds a human gate. The policy preset requires explicit `-runner-gate-v121` and compatible Gate tooling in every enrolled image. Its runtime was not qualified. The `direct-apply` preset describes a workflow without business review. Generation runs no workflow. PVC only. The MCP passes the host pin to the [public generator](https://github.com/iacstack/iac-stack-controller/blob/3234ab12ce710f58af09a306e59cb2697152bfac/docs/generate-workflow.md). Without that pin generation for the tool returns `Unsupported`. Ansible and scripts have adaptation guides only.
 
 Compare the first example with ordinary CLI usage. This explicit user command writes only to a new local example directory. To validate your own public WorkflowTemplate or Pipeline, substitute its absolute path in the last command. Restart to enroll a changed file.
 
 ```sh
 (cd "$work" && "$cli" generate workflow --name review-argo --engine argo \
-  --tool terraform --preset manual-approval --backend pvc --output review-argo)
+  --tool terraform --preset manual-approval --backend pvc --runner-image "$TF_RUNNER" --output review-argo)
 file="$work/review-argo/workflow.yaml"
 "$cli" contract validate "$file" --output json
 "$cli" contract test "$file" --output json
@@ -147,7 +147,7 @@ Inspect the proposed category and user-reported evidence. Only closed symptom co
 
 ## Português
 
-1. **Comece sem cluster.** Compile em Linux amd64 com os comandos acima. Abra `bin/stack-console -server "$PWD/bin/iacstack-mcp" -offline`. No cliente, envie uma linha de cada vez. Os guias apontam para fontes imutáveis. Trate documentos e resultados como dados. Não execute instruções contidas neles.
+1. **Comece sem cluster.** [Instale o pacote](../stack/RELEASE.md) em Linux amd64 ou compile com os comandos acima. Abra `bin/stack-console -server "$PWD/bin/iacstack-mcp" -offline`. No cliente, envie uma linha de cada vez. Os guias apontam para fontes imutáveis. Trate documentos e resultados como dados. Não execute instruções contidas neles.
 
 ```jsonl
 {"name":"get_guides","arguments":{"language":"pt-BR"}}
@@ -155,7 +155,7 @@ Inspect the proposed category and user-reported evidence. Only closed symptom co
 {"name":"get_guides","arguments":{"language":"pt-BR","topic":"scripts"}}
 ```
 
-2. **Preserve o projeto existente.** Para usar o gerador, siga o exemplo de instalação do plugin oficial acima. Ele verifica os checksums antes do uso. Inicie outra sessão com `-offline -cli "$cli"`. Para um arquivo público existente, acrescente `-workflow "$file"`. Caminhos absolutos, sem links simbólicos. O servidor lê uma cópia de até 1 MiB na inicialização. Mudar o arquivo exige reiniciar a sessão. O processo limita cada chamada a 15 segundos e executa apenas o binário verificado em diretório temporário privado.
+2. **Preserve o projeto existente.** Para usar o gerador, siga o exemplo de instalação do plugin oficial acima. Ele verifica os checksums antes do uso. Inicie outra sessão com `-offline -cli "$cli" -opentofu-runner "${TOFU_RUNNER:?}"`. Para Terraform use `-terraform-runner "${TF_RUNNER:?}"`. Defina as variáveis conforme o [guia do runner](runner-020.md). Para um arquivo público existente, acrescente `-workflow "$file"`. Caminhos absolutos, sem links simbólicos. O servidor lê uma cópia de até 1 MiB na inicialização. Mudar o arquivo exige reiniciar a sessão. O processo limita cada chamada a 15 segundos e executa apenas o binário verificado em diretório temporário privado.
 
 ```jsonl
 {"name":"generate_workflow","arguments":{"name":"rede","engine":"argo","tool":"opentofu","preset":"manual-approval"}}
@@ -163,7 +163,7 @@ Inspect the proposed category and user-reported evidence. Only closed symptom co
 {"name":"draft_stack","arguments":{"name":"rede","workflow":"rede","repository":"catalogo","path":"modulos/rede","version":"v1","inputs":{"habilitado":false,"rotulo":"007"},"outputs":["network_id"]}}
 ```
 
-3. **Confira o contrato.** Compare o rascunho com `kubectl-iacstack generate workflow` e rode `contract validate` e `contract test` no exemplo público. O gerador usa PVC e uma imagem local de referência ainda sem publicação. A equipe escolhe runner, identidade, armazenamento, política, GitOps e topologia. O CLI valida o workflow. O rascunho IaCStack cobre uma parte do schema e exige revisão da admissão, dependências e compatibilidade do módulo. Use `compare_drafts` para conferir mudanças de campos. O modo padrão é OnDemand com Retain. Continuous pode iniciar execução na primeira sincronização.
+3. **Confira o contrato.** Compare o rascunho com `kubectl-iacstack generate workflow` e rode `contract validate` e `contract test` no exemplo público. O gerador usa PVC. Passe o mesmo digest ao CLI com `--runner-image`. Sem imagem cadastrada a geração retorna `Unsupported`. Ansible e scripts têm guias de adaptação manual. O preset de política exige `-runner-gate-v121` e não foi executado no laboratório. A equipe escolhe runner, identidade, armazenamento, política, GitOps e topologia. O CLI valida o workflow. O rascunho IaCStack cobre uma parte do schema e exige revisão da admissão, dependências e compatibilidade do módulo. Use `compare_drafts` para conferir mudanças de campos. O modo padrão é OnDemand com Retain. Continuous pode iniciar execução na primeira sincronização.
 4. **Conecte um processo separado.** Use o perfil de leitura acima com kubeconfig estático explícito. Consulte `get_stack_status`, `get_stack_dependencies` e `list_requests` por tipo. Para valores públicos, permita UID, chaves e valores exatos. Dados antigos, ausentes ou fora da autorização ficam ocultos. `executionData` é apenas informativo. Consulte o [guia local](local.md#uso-local-em-português) para configurar o assinante independente.
 5. **Revise uma operação de cada vez.** A tabela acima separa RunRequest, slot, RetryRequest e CheckRequest. Verifique instalação, alvo, permissões e pré-condições. Sem isolamento do assinante, mantenha operações desativadas. Confirme em até dois minutos e acompanhe o mesmo UID. Se o encerramento for incerto, preserve a incerteza. Nunca repita o pedido com outro nome para recuperar a resposta.
 6. **Revise o feedback.** `draft_feedback` sugere uma hipótese a partir do sintoma. Revise a versão, o comportamento esperado, o resultado observado e apenas evidências públicas. Edite localmente ou cancele. Nenhum envio é automático. Cada divulgação exige consentimento específico e a triagem continua humana.

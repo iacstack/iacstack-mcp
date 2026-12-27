@@ -4,20 +4,20 @@ Local [Model Context Protocol](https://modelcontextprotocol.io/) integration for
 
 | Component | Inputs and dependencies | Guide |
 | --- | --- | --- |
-| [iacstack-mcp](stack) | Candidate 0.2.0 has offline authoring and a Controller v0.8.5 profile. Connected mode requires a static kubeconfig and one namespace. | [Adoption · EN / PT-BR](docs/adoption-085.md) · [Historical v0.1.0 setup](docs/local.md) |
+| [iacstack-mcp](stack) | Stack 0.2.0 has offline authoring and a Controller v0.8.5 profile. Connected mode requires a static kubeconfig and one namespace. | [Adoption · EN / PT-BR](docs/adoption-085.md) · [Historical v0.1.0 setup](docs/local.md) |
 | [iac-policy-gate-mcp](policy-gate) | Local allowlisted plan or IAM JSON, verified Policy Gate v1.2.1 CLI and trusted policies. No Kubernetes dependency | [EN / PT-BR](policy-gate/README.md) |
 
-[Packages and installation · EN / PT-BR](RELEASE.md) · [Qualification](QUALIFICATION.md) · [Architecture decisions](docs/adr/README.md) · [Build and release](scripts/README.md) · [Architecture](docs/architecture.md) · [CI/CD](docs/ci-cd.md)
+[Stack 0.2.0 package](stack/RELEASE.md) · [Joint v0.1.0 packages](RELEASE.md) · [Qualification](QUALIFICATION.md) · [Architecture decisions](docs/adr/README.md) · [Build and release](scripts/README.md) · [Architecture](docs/architecture.md) · [CI/CD](docs/ci-cd.md)
 
 ## IaC Stack MCP
 
-**Stack 0.2.0 is a review candidate.** The published joint v0.1.0 and Policy Gate MCP are unchanged. Start [offline with the official CLI](docs/adoption-085.md) or review [the version matrix and Kind evidence](docs/qualification-085.md). No AI vendor account or cluster is needed to explore the contract.
+**Stack 0.2.0 has its own [Linux amd64 package](stack/RELEASE.md).** The published joint v0.1.0 and Policy Gate MCP are unchanged. Start [offline with the official CLI](docs/adoption-085.md) or review [the version matrix and Kind evidence](docs/qualification-085.md). No AI vendor account or cluster is needed to explore the contract.
 
 [Install and connect · EN / PT-BR](docs/local.md) · [Access and safety](docs/security.md) · [Kind qualification](docs/qualification.md) · [Development retry · EN / PT-BR](docs/retry-development.md) · [Contract backlog](ROADMAP.md)
 
 ### What you can do
 
-- Discover pinned guidance in English or Portuguese, compare public intent drafts, generate Argo or Tekton YAML and validate one enrolled workflow. Draft feedback for manual review. The server never submits an issue.
+- Discover pinned guidance in English or Portuguese, compare public intent drafts, generate Argo or Tekton YAML with [a compatible runner pinned by the operator](docs/runner-020.md) and validate one enrolled workflow. Draft feedback for manual review. The server never submits an issue.
 - With the [v0.8.5 profile](docs/adoption-085.md), inspect confirmed public outputs and execution metadata under an additional UID and value allowlist. Review a dedicated isolated check or retry an eligible failure through its immutable request.
 
 - Inspect fleet health, unresolved drift, managed approval, failures, visible prerequisites, retained requests and current attempts. Follow an exact Workflow UID to steps, a sanitized log tail, authorized artifact names and any recorded policy decision.
@@ -37,7 +37,7 @@ bin/stack-console -server "$PWD/bin/iacstack-mcp" -offline
 
 See [local setup](docs/local.md) for the explicit static kubeconfig, profile and stdio settings. Read-only is the default. Keep all writes disabled unless the independent confirmation and authorization boundaries are in place.
 
-**Em português** — Comece [sem cluster](docs/adoption-085.md#português), compare rascunhos e valide o workflow com o CLI v0.8.5. Consulte a frota e acompanhe pedidos com o perfil conectado. Operações exigem autorização efetiva e confirmação externa vinculada ao pedido. Esta candidata depende de revisão.
+**Em português** — Comece [sem cluster](docs/adoption-085.md#português), compare rascunhos e valide o workflow com o CLI v0.8.5. Consulte a frota e acompanhe pedidos com o perfil conectado. Operações exigem autorização efetiva e confirmação externa vinculada ao pedido. Para gerar receitas, configure uma [imagem compatível por digest](docs/runner-020.md). Ansible e scripts têm guias de adaptação manual.
 
 ## IaC Policy Gate MCP
 

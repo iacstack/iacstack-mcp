@@ -1,6 +1,6 @@
-# Stack MCP 0.2.0 candidate · local qualification
+# Stack MCP 0.2.0 · local qualification
 
-Development review only. Retain the [v0.1.0 record](../QUALIFICATION.md) independently. No G2, publication, cloud or external issue submission. See [usage in EN and PT-BR](adoption-085.md) and [adoption scope](../ROADMAP.md).
+Retain the [v0.1.0 record](../QUALIFICATION.md) independently. This local record does not grant G2 or establish cloud support. See [usage in EN and PT-BR](adoption-085.md) and [adoption scope](../ROADMAP.md).
 
 ## Revisions and compatibility
 
@@ -8,7 +8,7 @@ Development review only. Retain the [v0.1.0 record](../QUALIFICATION.md) indepen
 | --- | --- |
 | Main / inherited development | `0cb3b0884b1657a7b64ec27b759898b1fdac8eb2` / `5a0575b378bbfe51901a3e8674a960b3f0e4fee7`. Both are ancestors. |
 | Design / implementation | `1f632b022b4a736d37fc40cabcdb8df546a8787e` / `7de2f4beeb68cf229cc1298cb5abb9c765ecd626`. Review design [here](design/stack-adoption-085.md). |
-| Frozen Stack code and test harness | `6bbfa16e594200565a66b53a79f86a5cb1a01084`. The subsequent PR packaging version lookup and documentation do not change the tested Go code or Kind lane. |
+| Initial Stack code and test harness | `6bbfa16e594200565a66b53a79f86a5cb1a01084`. The first matrix below refers to this revision. Runner enrollment was added separately. |
 | [Controller v0.8.5](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) | `3234ab12ce710f58af09a306e59cb2697152bfac`. The profile is selected explicitly. Tests run against released images and chart. |
 | Controller v0.5.0 | Historical [qualification](qualification.md) and default compatible baseline. Delegated retry, isolated check writer, public data and native profile disabled. No fresh legacy cluster run in this cycle. |
 | Older development pins | [Prior retry evidence](retry-development.md) only. An inherited conformance fixture is a test input. No runtime evidence is inferred from it. |
@@ -30,7 +30,7 @@ Argo chart                          df3d4983a9718ab439da50073069fc952ab355a753e7
 Tekton manifest                     029c8400e42d0fcd4fc669140d382af1f1d8ae86202b710d6197ae22bd48be5f
 ```
 
-## Observed results · 2026-12-27 UTC
+## Initial results · 2026-12-27 UTC
 
 The rows count different units. The Kind tests skipped in the standalone race run were explicitly selected in the real lab. Subtests and deliberate negative outcomes are included in their parent rows.
 
@@ -65,19 +65,35 @@ python3 -B -m unittest discover -s scripts -p 'test_component_versions.py'
 bash stack/e2e/kind.sh release085
 ```
 
-For a clean candidate checkout, verify the installed development archive separately.
+For a clean checkout, verify the Stack distribution format separately. This local archive is never promoted.
 
 ```sh
 out=$(mktemp -d)
 bash stack/e2e/plugin085.sh "$out/plugin"
-bash scripts/package.sh "$out/dist" --local-component stack
-python3 -B scripts/smoke_stack_local.py "$out/dist" "$out/plugin/kubectl-iacstack"
+bash scripts/package.sh "$out/dist" --release-stack
+python3 -B scripts/smoke_stack_local.py "$out/dist" "$out/plugin/kubectl-iacstack" --release-stack
 ```
+
+## Installed package and generated recipes
+
+Runner registration landed at `30f6516f492a9f22280389d27e78a79e252f3d81`. The installed Linux amd64 archive at `054fafa657a4ab2538a29f78b3fcde1e905d6f0b` had SHA-256 `a242dba1061355b27394d08a663edc2036a847e9925f673e24117c8d6560effe`. This is a local input to the [manual lab](runner-020.md), separate from any staged Actions artifact.
+
+```text
+iacstack-mcp     d276c63ee083d0304629347ffea25d5b40b615674761aa139b08e0051bb8352b
+stack-console    3bb05042edfdcf00e6924f1169b3a1eeae5b4e84c3e2efef6730e39531137258
+iacstack-confirm 142664c6c1869d982e5a3769c0b760b77e0e5b0565929840a55abc59e8d10106
+Argo YAML        822e50fbe445a9d4dd6f4640ae177ab4cc9332a4555402c8ca0d31ea15a48121
+Tekton YAML      aaaf71fa5015a0d5f64d99fb1b4e80f657eb30f8dd6a91c42b533bc47885f368
+```
+
+- **PASS** — first use without kubeconfig, SDK discovery, guides, both manual recipes, enrolled workflow validation and CLI comparison. Offline parity covers six combinations with non-runnable test pins. Missing or mismatched enrollment and undeclared policy tooling were refused.
+- **PASS** — a separate Kind lab ran the installed SDK console with node-local image digests. Argo/Terraform 1.17.2 and Tekton/OpenTofu 1.13.11 each matched all three CLI files byte for byte. Each MCP intent matched the CLI example spec under a distinct lab name. The operator registered the two definitions and submitted one named OnDemand request per engine through the public CLI. The read-only MCP verified both request and stack UIDs. The official plugin retrieved both matching review digests with one local create, no changes or deletes.
+- **BLOCKED pending human review** — both executions reported `Waiting`, `Pending`, `Active`, `terminalObserved=false`. No terminal success or cleanup is claimed here.
 
 ## Remaining qualification limits
 
-- **BLOCKED for deployment claims** — the default generator references a local unpublished runner. Generated workflows were checked offline and submitted for strict server dry-run. Actual native execution used independent fixtures. No generated Terraform, OpenTofu, Ansible, script, policy evaluation, approval, remote state or provider run was attempted.
+- **Bounded execution evidence** — only the two manual lab pairings above use generated recipes with compatible extensions. No automatic Ansible or script generation, policy runtime, direct preset execution, external provider or remote backend was tested. Other users must supply and verify their own runner.
 - **Unverified combinations** — typed native overrides, elapsed drift windows, missing execution closure, scheduling, stale data and negative review binding have deterministic tests. They have no complete live cross-engine matrix here. Tekton check, Tekton retry and Continuous run overrides are outside the live evidence. Keep unqualified target grants off.
 - **Data and identity** — the MCP cannot attest a remote deployment or infer who won a coalesced slot update. Publication may be withheld after a generation change. No private project, unbounded history or automatic feedback handling.
 
-**PT-BR** — Esta matriz vale para a candidata local. O CLI prova o contrato offline e o dry-run verifica admissão. A execução real usa cenários próprios no Kind com dados sintéticos. As chaves de teste simulam a revisão de cada solicitação. A comprovação de execução não inclui infraestrutura real, nuvem ou publicação.
+**PT-BR** — A matriz inicial registra a primeira revisão. O CLI prova o contrato offline e o dry-run verifica admissão. O ensaio com o pacote instalado usa receitas geradas e dados sintéticos em Kind. As duas chegaram à revisão humana pendente. As chaves de teste simulam a revisão de cada solicitação. A comprovação de execução não inclui infraestrutura real, nuvem ou publicação.

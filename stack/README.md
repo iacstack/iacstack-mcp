@@ -2,7 +2,7 @@
 
 This Go module builds independently from the controller. It uses the official MCP Go SDK and Kubernetes client-go. Its only runtime transport is stdio.
 
-The Stack 0.2.0 candidate targets Controller v0.8.5. Try [offline adoption and connected profiles · EN / PT-BR](../docs/adoption-085.md) and read [the qualification matrix](../docs/qualification-085.md). The `compatibleController` field identifies the configured baseline, defaulting to v0.5.0. Verify deployment pins and reader coverage independently. The earlier conformance bundle remains a separate fixture.
+[Stack 0.2.0](RELEASE.md) targets Controller v0.8.5. Try [offline adoption and connected profiles · EN / PT-BR](../docs/adoption-085.md) and read [the qualification matrix](../docs/qualification-085.md). The `compatibleController` field identifies the configured baseline, defaulting to v0.5.0. Verify deployment pins and reader coverage independently. The earlier conformance bundle remains a separate fixture.
 
 | Path | Responsibility |
 | --- | --- |

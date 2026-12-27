@@ -23,8 +23,8 @@ kc create namespace platform-system
 sed -n '1,/^      *tcpSocket: {port: 9000}/p' "$LAB/services.yaml" | sed "s|iacstack-artifacts:local|$id-store:lab|" | kc create -f -
 kc -n argo-workflows rollout status deployment/artifact-store --timeout=120s
 kc -n argo-workflows exec deployment/artifact-store -- python -c 'from urllib.request import Request,urlopen; assert urlopen(Request("http://127.0.0.1:9000/iacstack-artifacts",method="PUT"),timeout=5).status==200'
-openssl req -x509 -nodes -newkey rsa:2048 -keyout "$LAB/reviewer.key" -out "$LAB/reviewer.crt" -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1,DNS:localhost -days 1 2>/dev/null
-kc -n argo-workflows create secret tls argo-server-tls --key="$LAB/reviewer.key" --cert="$LAB/reviewer.crt"
+# Argo generates its own TLS certificate for localhost. Pin it in the
+# operator process using a verified Kubernetes port-forward (see the guide).
 hc install argo-workflows "$LAB/argo-workflows-2.0.20.tgz" -n argo-workflows -f e2e/recipe/argo.yaml --wait --timeout=5m >"$LAB/argo-install.log"
 for ns in argo-workflows tekton-lab; do
   kc -n "$ns" create sa iacstack-runner

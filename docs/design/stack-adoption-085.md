@@ -2,7 +2,7 @@
 
 ## G1 scope
 
-The maintenance request covers local adoption and bounded operations against [Controller v0.8.5](https://github.com/iacstack/iac-stack-controller/tree/3234ab12ce710f58af09a306e59cb2697152bfac). Source baseline e7080d94747daae142850c86f7995be768da9039 combines the unchanged orchestration candidate 5a0575b and roadmap 0cb3b08. Retain [ADR 0008](../adr/0008-stack-typed-requests-and-evidence.md) and [ADR 0009](../adr/0009-local-component-versions.md). Gate and the released v0.1.0 remain independent. No assumption of G2.
+The maintenance request covers local adoption and bounded operations against [Controller v0.8.5](https://github.com/iacstack/iac-stack-controller/tree/3234ab12ce710f58af09a306e59cb2697152bfac). Source baseline e7080d94747daae142850c86f7995be768da9039 combines the unchanged orchestration candidate 5a0575b and roadmap 0cb3b08. Retain [ADR 0008](../adr/0008-stack-typed-requests-and-evidence.md) and [ADR 0009](../adr/0009-local-component-versions.md). Gate and the released v0.1.0 remain independent. The [Stack-only promotion](../adr/0010-stack-release.md) requires G2. The host enrolls compatible Terraform and OpenTofu images independently by digest. The pinned generator receives that image via `--runner-image`. A separate host declaration covers the optional Gate tooling. Offline checks cannot attest image contents. See [runner qualification](../runner-020.md).
 
 ## Before installation
 
