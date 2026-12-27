@@ -29,6 +29,8 @@ Record original failures, exact source and upstream pins, workflow IDs, test nam
 
 ## Stack qualification
 
+For the Stack 0.2.0 candidate, a mixed-version PR runs the component identity and joint-package refusal tests, installs the Stack development archive and exercises its console with the independently verified v0.8.5 plugin. Gate checks remain independent. Joint packaging, main staging and publication stay closed for divergent versions. No development archive is promotable. For the local-only `release085` Kind lane see [candidate qualification](qualification-085.md). The manual workflow below keeps its historical lanes.
+
 Manual [Kind workflow](../.github/workflows/stack-kind.yml) takes exact reviewed source SHA and explicit lane released, candidate or candidate-day2. The released lane on main first requires successful Stack push checks for this SHA and reuses their offline/race results; only the live Kind cases run. Development candidate lanes still check offline and race independently. Candidate lanes are historical development fixtures only. Local with Kind v0.31.0, kubectl v1.35.0, Helm v3.19.0 and private Docker:
 
 ```sh

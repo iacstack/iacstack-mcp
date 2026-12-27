@@ -1,0 +1,83 @@
+# Stack MCP 0.2.0 candidate · local qualification
+
+Development review only. Retain the [v0.1.0 record](../QUALIFICATION.md) independently. No G2, publication, cloud or external issue submission. See [usage in EN and PT-BR](adoption-085.md) and [adoption scope](../ROADMAP.md).
+
+## Revisions and compatibility
+
+| Material | Pin and interpretation |
+| --- | --- |
+| Main / inherited development | `0cb3b0884b1657a7b64ec27b759898b1fdac8eb2` / `5a0575b378bbfe51901a3e8674a960b3f0e4fee7`. Both are ancestors. |
+| Design / implementation | `1f632b022b4a736d37fc40cabcdb8df546a8787e` / `7de2f4beeb68cf229cc1298cb5abb9c765ecd626`. Review design [here](design/stack-adoption-085.md). |
+| Frozen Stack code and test harness | `6bbfa16e594200565a66b53a79f86a5cb1a01084`. The subsequent PR packaging version lookup and documentation do not change the tested Go code or Kind lane. |
+| [Controller v0.8.5](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) | `3234ab12ce710f58af09a306e59cb2697152bfac`. The profile is selected explicitly. Tests run against released images and chart. |
+| Controller v0.5.0 | Historical [qualification](qualification.md) and default compatible baseline. Delegated retry, isolated check writer, public data and native profile disabled. No fresh legacy cluster run in this cycle. |
+| Older development pins | [Prior retry evidence](retry-development.md) only. An inherited conformance fixture is a test input. No runtime evidence is inferred from it. |
+| Other releases | Unqualified. No automatic version negotiation, forward support or capability grant. |
+| Gate | Policy Gate MCP and repository version remain 0.1.0. The workflow generator's policy preset refers to Gate v1.2.1. No Gate evaluation is asserted here. |
+| Host | Linux amd64, Go 1.27.5, official MCP Go SDK v1.9.1, stdio 2025-11-25, Kind v0.31.0, node v1.35.0, Argo chart 2.0.20, Tekton Pipelines v1.18.0. |
+
+### Verified inputs
+
+```text
+kubectl-iacstack Linux amd64 ZIP    051f19b179a7aa38467c337acd3d82ee854a87522137b72d95b588b3985e334f
+kubectl-iacstack extracted          b1fefa62b876451db951fb86e6a243cc694c6d33aa192bed608f1ba051bb0b7d
+Controller chart OCI                947da99b840222c59f6d3004ccea155224d11525458e046eee670fa6af04de23
+Controller chart TGZ                3fea921dc5ae4d7eab8423a89e1e75b61c7bb608c0562e295aee580221e89864
+Controller image                    727441c925c7c8a6c0b2adb2643c34f81769977e02cadc29d316f88b561f92e5
+OpenTofu runner base                f4659b9658e9df58b333130a25ef4a8676ebf6aa68c7784d295dec7c3d95c031
+Seven chart CRDs in filename order  4e3662d9d5b7949869375ac4f1a28b97d31cdca8288e83b5346d3de891e8c2cf
+Argo chart                          df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5
+Tekton manifest                     029c8400e42d0fcd4fc669140d382af1f1d8ae86202b710d6197ae22bd48be5f
+```
+
+## Observed results · 2026-12-27 UTC
+
+The rows count different units. The Kind tests skipped in the standalone race run were explicitly selected in the real lab. Subtests and deliberate negative outcomes are included in their parent rows.
+
+| Scope | PASS | FAIL | SKIP | Evidence |
+| --- | ---: | ---: | ---: | --- |
+| Go race, top-level tests | 32 | 0 | 3 | 30 internal, console and interactive confirmation. Three Kind tests gated on lab environment variables. |
+| Offline Python guards | 14 | 0 | 0 | 5 simulated session safeguards, 7 release guards and 2 component version checks. Scoped shell cleanup fixture passed separately. |
+| SDK console and official CLI | 6 | 0 | 0 | Argo and Tekton each exercised Terraform manual approval, OpenTofu policy preset and OpenTofu direct preset. All three files and both proofs matched. |
+| Strict server dry-run | 13 | 0 | 0 | 6 definitions, 6 CLI example intents and 1 typed dependency intent. |
+| Release Kind suite | 3 | 0 | 0 | `TestKind` 109.17 s, `TestRelease085` 18.11 s and `TestRetryKind` 67.35 s. Fresh cluster, 194.629 s for the Go suite. |
+
+The exact frozen server SHA-256 was `e8ad98138a232c5784ac289e3a552ff4285ec4f6f9b55de0c34356e9977315c4`. The confirmation binary was `3edc9ef96fbd5d0e97458fe03c45dd6b8c3ab45fafa2893d1e75ce820b523fdd`. Module verification, tidy diff, formatting, vet and actionlint passed. The isolated Kind resources, image and working directory were removed. CI and development-archive results are tracked on the review commit.
+
+- **TestKind** — held dependency chain, partial visibility, paging, client mismatch, denied calls, immutable OnDemand events and a single reconcile increment. Verified steps, artifact metadata and logs RBAC. Compared status with the released runner CLI. The deliberate failed verification ended Blocked with confirmed closure. Revoking create after signing prevented delivery.
+- **TestRelease085** — confirmed plan failure on both engines, native steps, redacted log tails, stale workflow rejection and unknown policy. The successful public fixture returned only the enrolled output and execution metadata. One isolated CheckRequest reached Succeeded / NoChanges with confirmed closure. Nonce reuse and attempted check overrides were denied.
+- **TestRetryKind** — Continuous and original RunRequest failures both advanced from attempt 0 to 1 and sequence 1 to 2 with new workflow UIDs. Independent competing signatures resolved to one retry identity per failure. Wrong actor UID, reader access to writes, stale execution and post-signature revocation were denied. The original failed RunRequest remained unchanged.
+
+### What the proofs mean
+
+The [offline client cases](../stack/e2e/offline085.py) compare the generated workflow, example stack and lock against a separate public CLI call. The existing-file path rechecks the bytes after validation. Missing or incorrect plugin, mismatched selection, symlink, invalid YAML, undeclared dependency, incompatible flags and feedback cancellation are separate negative assertions. An environment sentinel and a document sentinel must stay out of the returned data and console logs.
+
+The Kind suite uses immutable public examples and locally built test helpers. Day-two actions affect only test ConfigMaps. Network → EC2 → Ansible is a Kubernetes dependency graph with a suspended root, without infrastructure. The two native negative fixtures deliberately fail in plan. The Argo public example emits fixed synthetic output values via the released runner. The isolated checker verifies the exact synthetic target and returns a fixed observation without a Kubernetes token. The real controller owns lifecycle, receipt and closure. Separate test keys simulate detached consent. The terminal challenge is tested independently. No human approval of infrastructure or third-party AI client is implied.
+
+## Reproduction
+
+Use a private Linux checkout, empty local Docker configuration, adequate resources, no cloud credentials and the [documented local build](adoption-085.md). Run only the explicit Kind lane when a new local cluster is intended. The script selects its own name and kubeconfig and removes only that lab. Public artifact downloads require network access. Unit and guarded fixtures require no cluster.
+
+```sh
+bash scripts/test-offline.sh
+python3 -B -m unittest discover -s scripts -p 'test_component_versions.py'
+(cd stack && go mod verify && go mod tidy -diff && go vet ./... && go test -race -count=1 ./...)
+bash stack/e2e/kind.sh release085
+```
+
+For a clean candidate checkout, verify the installed development archive separately.
+
+```sh
+out=$(mktemp -d)
+bash stack/e2e/plugin085.sh "$out/plugin"
+bash scripts/package.sh "$out/dist" --local-component stack
+python3 -B scripts/smoke_stack_local.py "$out/dist" "$out/plugin/kubectl-iacstack"
+```
+
+## Remaining qualification limits
+
+- **BLOCKED for deployment claims** — the default generator references a local unpublished runner. Generated workflows were checked offline and submitted for strict server dry-run. Actual native execution used independent fixtures. No generated Terraform, OpenTofu, Ansible, script, policy evaluation, approval, remote state or provider run was attempted.
+- **Unverified combinations** — typed native overrides, elapsed drift windows, missing execution closure, scheduling, stale data and negative review binding have deterministic tests. They have no complete live cross-engine matrix here. Tekton check, Tekton retry and Continuous run overrides are outside the live evidence. Keep unqualified target grants off.
+- **Data and identity** — the MCP cannot attest a remote deployment or infer who won a coalesced slot update. Publication may be withheld after a generation change. No private project, unbounded history or automatic feedback handling.
+
+**PT-BR** — Esta matriz vale para a candidata local. O CLI prova o contrato offline e o dry-run verifica admissão. A execução real usa cenários próprios no Kind com dados sintéticos. As chaves de teste simulam a revisão de cada solicitação. A comprovação de execução não inclui infraestrutura real, nuvem ou publicação.
