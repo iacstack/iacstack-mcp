@@ -16,3 +16,4 @@ See [release scope](../../RELEASE.md), [qualification](../../QUALIFICATION.md) a
 
 - [ADR 0008 · stack-typed-requests-and-evidence](0008-stack-typed-requests-and-evidence.md) · Accepted
 - [ADR 0009 · Local component versions](0009-local-component-versions.md) · Accepted for development
+- [ADR 0010 · Stack-only promotion](0010-stack-release.md) · Scoped to 0.2.0

@@ -4,7 +4,7 @@ Use a clean checkout on Linux amd64 with Git, Go 1.27.5, Bash, GNU coreutils, GN
 
 ## Local Stack development
 
-Root VERSION remains the repository and Gate version. Stack uses stack/VERSION. Run `bash scripts/version.sh generate stack` after an approved Stack version change and commit the generated constant before packaging. See [ADR 0009](../docs/adr/0009-local-component-versions.md).
+Root VERSION remains the joint v0.1.0 and Gate version. Stack uses stack/VERSION. Run `bash scripts/version.sh generate stack` after an approved Stack version change and commit the generated constant before packaging. See [ADR 0009](../docs/adr/0009-local-component-versions.md).
 
 ```sh
 bash scripts/version.sh check
@@ -18,9 +18,21 @@ python3 -I scripts/smoke_stack_local.py "$out/stack"
 
 Use Python 3.12+ for the local smoke (tar extraction filters). The local selector accepts one module per new directory. The Stack smoke reads capabilities using offline discovery. It provides no live Controller evidence. Keep these archives private and outside distribution.
 
-## Joint release contract
+## Stack 0.2.0 release contract
 
-Joint packaging requires identical versions. While they differ the following path is blocked pending a separate distribution decision.
+From a clean checkout run the same offline package checks as Actions. Local results only establish reproducibility. See [ADR 0010](../docs/adr/0010-stack-release.md) for the two allowed assets and [the release runbook](../docs/ci-cd.md) for main staging, installed checks, manual qualification and G2.
+
+```sh
+out=$(mktemp -d)
+bash stack/e2e/plugin085.sh "$out/plugin"
+bash scripts/package.sh "$out/dist" --release-stack
+python3 -B scripts/release_guard.py stack-archives "$out/dist" 0.2.0
+python3 -B scripts/smoke_stack_local.py "$out/dist" "$out/plugin/kubectl-iacstack" --release-stack
+```
+
+## Historical joint release contract
+
+Joint packaging requires identical versions. It remains blocked for differing versions.
 
 ```sh
 out=$(mktemp -d)
