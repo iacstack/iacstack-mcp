@@ -59,7 +59,7 @@ jobs:
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq length) == 0 ]]
       - name: Build independent archives and test actual installations
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$(cat stack/VERSION)" != "$(cat policy-gate/VERSION)" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$(bash scripts/version.sh print stack)" != "$(bash scripts/version.sh print policy-gate)" ]]; then
             python3 -B -m unittest discover -s scripts -p 'test_component_versions.py'
             bash scripts/package.sh "$RUNNER_TEMP/dist-stack" --local-component stack
             bash stack/e2e/plugin085.sh "$RUNNER_TEMP/pinned"
