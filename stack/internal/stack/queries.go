@@ -2,6 +2,7 @@ package stack
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"slices"
 	"sort"
@@ -114,10 +115,11 @@ func (s *Service) fleetAt(ctx context.Context, q FleetQuery, clock func() time.T
 
 type Status struct {
 	Row
-	Execution *Attempt `json:"execution,omitempty"`
-	Last      *Receipt `json:"lastReconcileRequest,omitempty"`
-	Request   Slot     `json:"request"`
-	Partial   []string `json:"partial,omitempty"`
+	Capabilities *ObservedCapabilities `json:"observedCapabilities,omitempty"`
+	Execution    *Attempt              `json:"execution,omitempty"`
+	Last         *Receipt              `json:"lastReconcileRequest,omitempty"`
+	Request      Slot                  `json:"request"`
+	Partial      []string              `json:"partial,omitempty"`
 }
 
 func (s *Service) status(ctx context.Context, q Target) (Status, error) {
@@ -130,6 +132,9 @@ func (s *Service) status(ctx context.Context, q Target) (Status, error) {
 		}
 		r := row(o)
 		v := Status{Row: r, Execution: s.attempt(o, r), Last: receipt(o)}
+		if s.ControllerVersion == release085 {
+			v.Capabilities = observedCapabilities(o)
+		}
 		if se != nil {
 			v.Request.State = string(classify(se))
 			if se != Missing {
@@ -284,6 +289,7 @@ func (s *Service) graph(ctx context.Context, q GraphInput) (Graph, error) {
 
 type RequestQuery struct {
 	Page
+	Kind  string `json:"kind,omitempty" jsonschema:"run (default), check or retry, one resource per cursor"`
 	Stack string `json:"stack,omitempty"`
 	Phase string `json:"phase,omitempty"`
 }
@@ -311,7 +317,23 @@ func (s *Service) requests(ctx context.Context, q RequestQuery) (History, error)
 		h.Execution = s.attempt(o, row(o))
 		h.Last = receipt(o)
 	}
-	list, next, e := s.page(ctx, runs, opts)
+	resource := runs
+	switch q.Kind {
+	case "", "run":
+	case "retry":
+		if !s.retryPinned() {
+			return h, Unsupported
+		}
+		resource = retries
+	case "check":
+		if s.ControllerVersion != release085 {
+			return h, Unsupported
+		}
+		resource = checks
+	default:
+		return h, Invalid
+	}
+	list, next, e := s.page(ctx, resource, opts)
 	if e != nil {
 		if stackUID == "" {
 			return h, e
@@ -321,7 +343,21 @@ func (s *Service) requests(ctx context.Context, q RequestQuery) (History, error)
 	}
 	h.Next = next
 	for _, o := range list {
-		r := request(o)
+		var r Request
+		switch resource {
+		case retries:
+			r, e = projectRetry(o)
+		case checks:
+			r, e = s.projectCheck(o)
+		default:
+			r = request(o)
+		}
+		if e != nil {
+			if len(h.Partial) == 0 {
+				h.Partial = []string{"requests:InvalidReceipt"}
+			}
+			continue
+		}
 		if q.Stack != "" && (r.Stack.UID != stackUID || r.Stack.Name != q.Stack) || q.Phase != "" && r.Phase != q.Phase {
 			continue
 		}
@@ -344,7 +380,7 @@ func (s *Service) getRequest(ctx context.Context, q RequestInput) (Request, erro
 		if e != nil {
 			return Request{}, e
 		}
-		return checkReceipt(o)
+		return s.projectCheck(o)
 	}
 	if q.Kind != "" && q.Kind != "run" {
 		return Request{}, Invalid
@@ -392,9 +428,9 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 		}
 		switch r.Phase {
 		case "Expired", "Rejected":
-			v.Terminal = r.Closure == "" || r.Closure == "NotStarted"
+			v.Terminal = (s.ControllerVersion != release085 || r.Finished != "") && (r.Closure == "" && s.ControllerVersion != release085 || r.Closure == "NotStarted")
 		case "Succeeded", "Failed", "Cancelled", "Blocked":
-			v.Terminal = r.Sequence > 0 && r.Finished != "" && permitsFinish(r.Closure)
+			v.Terminal = r.Sequence > 0 && r.Finished != "" && s.finished(r.Closure) && (s.ControllerVersion != release085 || r.Workflow != nil && r.Workflow.UID != "")
 		}
 		return v, nil
 	}
@@ -424,9 +460,22 @@ func (s *Service) result(ctx context.Context, q OperationInput) (Result, error) 
 	if v.Reason == "RetryScheduled" {
 		return Result{State: "RetryScheduled", Attempt: a}, nil
 	}
-	return Result{State: a.Phase, Terminal: a.Finished != "" && permitsFinish(a.Closure) && slices.Contains([]string{"Succeeded", "Failed", "Cancelled", "Blocked"}, a.Phase), Attempt: a}, nil
+	return Result{State: a.Phase, Terminal: a.Finished != "" && s.finished(a.Closure) && slices.Contains([]string{"Succeeded", "Failed", "Cancelled", "Blocked"}, a.Phase), Attempt: a}, nil
+}
+func (s *Service) finished(c string) bool {
+	return c == "Confirmed" || s.ControllerVersion != release085 && c == ""
 }
 
+func (s *Service) projectCheck(o Object) (Request, error) {
+	r, err := checkReceipt(o)
+	if err == nil && s.ControllerVersion == release085 && r.Observed {
+		b, _ := json.Marshal([]any{s.Namespace, name(o), obj(o, "spec")})
+		if obj(o, "status")["eventID"] != checksum(b) {
+			return Request{}, Conflict
+		}
+	}
+	return r, err
+}
 func checkReceipt(o Object) (Request, error) {
 	spec, st := obj(o, "spec"), obj(o, "status")
 	ref := obj(spec, "stackRef")

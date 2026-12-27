@@ -73,14 +73,16 @@ var (
 )
 
 type Config struct {
-	RetryContract     string      `json:"retryContract,omitempty"`
-	Operations        *Operations `json:"operations,omitempty"`
-	Cluster           string      `json:"cluster"`
-	Context           string      `json:"context"`
-	Namespace         string      `json:"namespace"`
-	WorkflowNamespace string      `json:"workflowNamespace,omitempty"`
-	Artifacts         []string    `json:"artifacts,omitempty"`
-	Logs              bool        `json:"logs,omitempty"`
+	ControllerVersion string                 `json:"controllerVersion,omitempty"`
+	PublicData        map[string]PublicGrant `json:"publicData,omitempty"`
+	RetryContract     string                 `json:"retryContract,omitempty"`
+	Operations        *Operations            `json:"operations,omitempty"`
+	Cluster           string                 `json:"cluster"`
+	Context           string                 `json:"context"`
+	Namespace         string                 `json:"namespace"`
+	WorkflowNamespace string                 `json:"workflowNamespace,omitempty"`
+	Artifacts         []string               `json:"artifacts,omitempty"`
+	Logs              bool                   `json:"logs,omitempty"`
 }
 type Service struct {
 	Config
@@ -93,7 +95,7 @@ type Service struct {
 func valid(s string) bool   { return len(validation.IsDNS1123Subdomain(s)) == 0 }
 func nsValid(s string) bool { return len(validation.IsDNS1123Label(s)) == 0 }
 func New(c Config, kubeconfig string) (*Service, error) {
-	if c.Operations != nil && !c.Operations.validate() {
+	if !c.validRelease() || c.Operations != nil && !c.Operations.validate() {
 		return nil, Invalid
 	}
 	if !nsValid(c.Cluster) || !nsValid(c.Namespace) || c.Context == "" || kubeconfig == "" || (c.WorkflowNamespace != "" && !nsValid(c.WorkflowNamespace)) {

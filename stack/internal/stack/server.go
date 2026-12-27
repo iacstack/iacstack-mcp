@@ -55,6 +55,9 @@ func add[I, O any](s *Server, name, desc string, read bool, f endpoint[I, O]) {
 			return nil, empty, c
 		}
 		msg := Reply[O]{"stack/v1", s.Cluster, s.Namespace, time.Now().UTC().Format(time.RFC3339Nano), out}
+		if s.Cluster == "" && s.api == nil {
+			msg.Schema = "stack/adoption/v1"
+		}
 		if raw, e := json.Marshal(msg); e != nil || len(raw) > 256<<10 {
 			return nil, empty, Unavailable
 		}
@@ -98,7 +101,7 @@ func (s *Service) Server() *Server {
 			}
 			if retry && s.retryPinned() {
 				if resources, e := s.discovery(ctx); e == nil && s.retrySupported(resources) && s.authorize(ctx, Proposal{Kind: "retry"}) == nil {
-					add(m, "request_retry", "Submit one signed retry of the exact failed execution through the development RetryRequest API.", false, s.submit("retry"))
+					add(m, "request_retry", "Submit one signed retry of the exact failed execution through the pinned RetryRequest API.", false, s.submit("retry"))
 					retryEnabled.Store(true)
 				}
 			}
@@ -117,13 +120,23 @@ func (s *Service) Server() *Server {
 				retry = "Development"
 			}
 		}
-		return Capabilities{Version, contract, "v0.5.0", enabled.Load(), retry, "Unsupported", s.WorkflowNamespace != "", s.Logs && s.WorkflowNamespace != "", len(s.Artifacts) > 0 && s.WorkflowNamespace != "", resources}, nil
+		baseline, windows := "v0.5.0", "Unsupported"
+		if s.ControllerVersion == release085 {
+			baseline, windows = release085, "ObservedOnly"
+			if retryEnabled.Load() {
+				retry = "Enabled"
+			}
+		}
+		return Capabilities{Version, contract, baseline, enabled.Load(), retry, windows, s.WorkflowNamespace != "", s.Logs && s.WorkflowNamespace != "", len(s.Artifacts) > 0 && s.WorkflowNamespace != "", resources}, nil
 	})
 	add(m, "list_stacks", "Fleet summary with page counts. Follow next even on empty filtered pages.", true, s.fleet)
 	add(m, "get_stack_status", "Current condition, drift, approval, attempt and independent reconcile slot.", true, s.status)
 	add(m, "get_stack_dependencies", "Declared prerequisites or potential descendants. Only visible edges, with partial results.", true, s.graph)
-	add(m, "list_requests", "Retained individual requests. Supply stack for UID-bound history plus current attempt and latest reconcile receipt.", true, s.requests)
-	add(m, "get_request", "Read a named run, check or development retry request without its inputs.", true, s.getRequest)
+	add(m, "list_requests", "One kind of retained request per page. Supply stack for UID-bound history plus current attempt and latest reconcile receipt.", true, s.requests)
+	add(m, "get_request", "Read a named run, check or retry request without its inputs.", true, s.getRequest)
+	if len(s.PublicData) > 0 {
+		add(m, "get_public_data", "Only explicitly enrolled public values with current confirmed receipts. Execution metadata is informational.", true, s.public)
+	}
 	add(m, "get_operation_result", "Read once by UID. For reconcile also pin sequence.", true, s.result)
 	add(m, "get_policy_summary", "Controller decision bound to this attempt, if recorded.", true, s.policy)
 	add(m, "get_execution_steps", "Inspect bound Argo nodes or Tekton child identities.", true, s.steps)

@@ -20,12 +20,18 @@ func main() {
 	server := flag.String("server", "", "absolute path to the trusted server executable")
 	config := flag.String("config", "", "trusted profile")
 	kube := flag.String("kubeconfig", "", "trusted static kubeconfig")
+	offline := flag.Bool("offline", false, "cluster-free server")
+	cli := flag.String("cli", "", "pinned kubectl-iacstack path")
+	workflow := flag.String("workflow", "", "one public workflow YAML")
 	flag.Parse()
-	if !filepath.IsAbs(*server) || !filepath.IsAbs(*config) || !filepath.IsAbs(*kube) {
+	if !filepath.IsAbs(*server) || flag.NArg() != 0 || (!*offline && (!filepath.IsAbs(*config) || !filepath.IsAbs(*kube) || *cli != "" || *workflow != "")) || (*offline && (*config != "" || *kube != "")) {
 		flag.Usage()
 		os.Exit(2)
 	}
 	cmd := exec.Command(*server, "-config", *config, "-kubeconfig", *kube)
+	if *offline {
+		cmd = exec.Command(*server, "-offline", "-cli", *cli, "-workflow", *workflow)
+	}
 	cmd.Env = []string{"LANG=C"}
 	cmd.Stderr = os.Stderr
 	ctx := context.Background()

@@ -24,7 +24,7 @@ type Proposal struct {
 	Kind         string `json:"kind" jsonschema:"run, check, reconcile or retry"`
 	ExecutionUID string `json:"executionUID,omitempty" jsonschema:"Required only for retry. Pin the failed execution UID."`
 	Stack        string `json:"stack"`
-	RequestName  string `json:"requestName,omitempty" jsonschema:"Stable event name required for run"`
+	RequestName  string `json:"requestName,omitempty" jsonschema:"Stable event name required for run or check"`
 	Overrides    Object `json:"overrides,omitempty"`
 	SlotUID      string `json:"slotUID,omitempty" jsonschema:"Current slot UID for reconcile"`
 	Previous     *int64 `json:"previousSequence,omitempty" jsonschema:"Observed slot sequence for reconcile"`
@@ -189,6 +189,9 @@ func (s *Service) snapshot(ctx context.Context, p Proposal) (Review, error) {
 	r.Contract = "iacstack-mcp/consent/v1"
 	if (p.Kind == "run" || p.Kind == "check") && grant.Native != nil {
 		caps := obj(obj(o, "status"), "capabilities")
+		if s.ControllerVersion == release085 && (caps["claimProtocol"] != "ControllerClaimV1" || observedCapabilities(o) == nil) {
+			return r, Unsupported
+		}
 		if !grant.Native.valid() || caps["version"] != "v1" || caps["engine"] != grant.Native.Engine || caps["integrationHash"] != grant.Native.Integration || num(caps, "generation") != grant.Generation || !pinPattern.MatchString(str(caps, "intentHash")) || !valid(str(caps, "alias")) {
 			return r, Unsupported
 		}

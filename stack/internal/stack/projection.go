@@ -167,6 +167,7 @@ type Policy struct {
 	ReportRef string `json:"reportRef,omitempty"`
 }
 type Attempt struct {
+	Engine             string `json:"engine,omitempty"`
 	engine             string
 	Controls           *Controls `json:"controls,omitempty"`
 	NextWindow         string    `json:"nextAllowedWindow,omitempty"`
@@ -203,6 +204,14 @@ func (s *Service) attempt(o Object, r Row) *Attempt {
 	}
 	a := &Attempt{Sequence: num(x, "sequence"), Phase: code(str(x, "phase")), Trigger: code(str(x, "trigger")), Result: code(str(x, "result")), Approval: code(str(x, "approvalState")), Workflow: r.Workflow, Scheduled: timestamp(x, "scheduledAt"), Finished: timestamp(x, "finishedAt"), Revision: clean(str(in, "revisionAnnotation")), Generation: num(in, "generation")}
 	a.engine = str(obj(x, "integration"), "engine")
+	// v0.8.5 omits the default engine in Argo snapshots. Only project
+	// the default from an actual integration, never from a missing snapshot.
+	if s.ControllerVersion == release085 && a.engine == "" && obj(x, "integration")["engine"] == nil && valid(str(obj(x, "integration"), "templateRef")) {
+		a.engine = "argo"
+	}
+	if a.engine == "argo" || a.engine == "tekton" {
+		a.Engine = a.engine
+	}
 	a.Duration = duration(a.Scheduled, a.Finished)
 	a.Closure = closure(x)
 	a.Controls = controls(o, r)

@@ -17,7 +17,23 @@ import (
 func run() error {
 	config := flag.String("config", "", "trusted JSON profile")
 	kube := flag.String("kubeconfig", "", "explicit static kubeconfig")
+	offline := flag.Bool("offline", false, "cluster-free authoring and reference tools")
+	cli := flag.String("cli", "", "absolute path to pinned kubectl-iacstack (offline only)")
+	workflow := flag.String("workflow", "", "one existing public workflow YAML (offline only)")
 	flag.Parse()
+	if *offline {
+		if *config != "" || *kube != "" || flag.NArg() != 0 {
+			return stack.Invalid
+		}
+		m, err := stack.Offline(*cli, *workflow)
+		if err != nil {
+			return err
+		}
+		return m.Run(context.Background(), &mcp.StdioTransport{MaxLineLength: 64 << 10})
+	}
+	if *cli != "" || *workflow != "" {
+		return stack.Invalid
+	}
 	b, err := os.ReadFile(*config)
 	if err != nil || len(b) > 65536 || flag.NArg() != 0 {
 		return stack.Invalid
@@ -39,7 +55,7 @@ func main() {
 	klog.LogToStderr(false)
 	klog.SetOutput(io.Discard)
 	if run() != nil {
-		fmt.Fprintln(os.Stderr, "iacstack-mcp: check profile, static credentials and stdio transport")
+		fmt.Fprintln(os.Stderr, "iacstack-mcp: check offline options and CLI pin or static cluster profile, and stdio transport")
 		os.Exit(1)
 	}
 }
