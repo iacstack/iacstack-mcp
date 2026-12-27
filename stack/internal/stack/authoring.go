@@ -7,10 +7,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flag"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -20,7 +22,45 @@ import (
 
 const pluginSHA = "b1fefa62b876451db951fb86e6a243cc694c6d33aa192bed608f1ba051bb0b7d"
 
-type author struct{ binary, document []byte }
+// RunnerPins are selected by the operator before discovery. No tool can choose
+// an image, rewrite the catalog or attest that a registry is reachable.
+type RunnerPins struct {
+	Terraform, OpenTofu string
+	Gate                bool
+}
+
+func (p *RunnerPins) Flags(f *flag.FlagSet) {
+	f.StringVar(&p.Terraform, "terraform-runner", "", "reviewed Terraform 1.17.2 recipe image pinned by digest")
+	f.StringVar(&p.OpenTofu, "opentofu-runner", "", "reviewed OpenTofu 1.13.11 recipe image pinned by digest")
+	f.BoolVar(&p.Gate, "runner-gate-v121", false, "all enrolled runners include Gate v1.2.1")
+}
+
+var imagePin = regexp.MustCompile(`^[a-z0-9]+([._/-][a-z0-9]+)*@sha256:[0-9a-f]{64}$`)
+
+func (p RunnerPins) valid() bool {
+	for _, v := range []string{p.Terraform, p.OpenTofu} {
+		if v == "" {
+			continue
+		}
+		repo, digest, ok := strings.Cut(v, "@sha256:")
+		host, _, path := strings.Cut(repo, "/")
+		if !ok || !path || !valid(host) || len(repo) > 255 || !imagePin.MatchString(v) || digest == strings.Repeat("0", 64) || sensitive.MatchString(v) {
+			return false
+		}
+		switch v[len(v)-64:] {
+		case "90d17b2ce70cd140f586cb0f027222ce244bd461b32218bb3782c6d72994fcc6",
+			"75dba0271cdd6c5213f84b4d6101a4c389adda82be7e1c24948ea5881042decf",
+			"f4659b9658e9df58b333130a25ef4a8676ebf6aa68c7784d295dec7c3d95c031":
+			return false
+		}
+	}
+	return !p.Gate || p.Terraform != "" || p.OpenTofu != ""
+}
+
+type author struct {
+	binary, document []byte
+	runners          RunnerPins
+}
 
 func checksum(b []byte) string { v := sha256.Sum256(b); return hex.EncodeToString(v[:]) }
 func snapshot(p string, max int64) ([]byte, error) {
@@ -127,12 +167,19 @@ func (a author) generate(ctx context.Context, q WorkflowDraft) (Object, error) {
 	if !nsValid(q.Name) || len(q.Name) > 55 || sensitive.MatchString(q.Name) || q.Engine != "argo" && q.Engine != "tekton" || q.Tool != "terraform" && q.Tool != "opentofu" || q.Preset != "manual-approval" && q.Preset != "direct-apply" && q.Preset != "policy-gate" {
 		return nil, Invalid
 	}
+	image := a.runners.Terraform
+	if q.Tool == "opentofu" {
+		image = a.runners.OpenTofu
+	}
+	if image == "" || q.Preset == "policy-gate" && !a.runners.Gate {
+		return nil, Unsupported
+	}
 	w, e := a.open(ctx)
 	if e != nil {
 		return nil, e
 	}
 	defer os.RemoveAll(w.dir)
-	_, n, e := w.invoke(ctx, "generate", "workflow", "--name", q.Name, "--engine", q.Engine, "--tool", q.Tool, "--preset", q.Preset, "--backend", "pvc", "--output", "draft")
+	_, n, e := w.invoke(ctx, "generate", "workflow", "--name", q.Name, "--engine", q.Engine, "--tool", q.Tool, "--preset", q.Preset, "--backend", "pvc", "--runner-image", image, "--output", "draft")
 	if e != nil {
 		return nil, e
 	}
@@ -159,7 +206,7 @@ func (a author) generate(ctx context.Context, q WorkflowDraft) (Object, error) {
 	out["workflowYAML"] = string(b)
 	out["exampleYAML"] = string(example)
 	out["lockYAML"] = string(lock)
-	out["review"] = "Unpublished local reference runner. Review pinned scripts, storage, runner, policy, approval support and identity before registration. No admission or execution proof."
+	out["review"] = "Operator-selected image. Verify the digest on every node, Python 3.11+ with sqlite3, Git HTTPS, CA roots, matching tool version, iacstack v0.8.5, kubectl for Tekton and Gate v1.2.1 for the policy preset. Review private PVCs, approval storage and identity. Offline proof only."
 	return out, nil
 }
 func (a author) validate(ctx context.Context, q Selection) (Object, error) {

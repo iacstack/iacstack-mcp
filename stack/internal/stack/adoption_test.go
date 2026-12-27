@@ -68,6 +68,18 @@ func TestPublicIntentSubset(t *testing.T) {
 		}
 	}
 }
+func TestRecipeImagePins(t *testing.T) {
+	ref := "registry.example.org/ops/runner@sha256:"
+	for _, bad := range []string{"demo:latest", "repository@sha256:" + strings.Repeat("e", 64), ref + strings.Repeat("0", 64), ref + "f4659b9658e9df58b333130a25ef4a8676ebf6aa68c7784d295dec7c3d95c031", ref + "90d17b2ce70cd140f586cb0f027222ce244bd461b32218bb3782c6d72994fcc6"} {
+		if (RunnerPins{OpenTofu: bad}).valid() {
+			t.Fatal("unusable runner accepted")
+		}
+	}
+	if (RunnerPins{Gate: true}).valid() || !(RunnerPins{OpenTofu: ref + strings.Repeat("b", 64)}).valid() {
+		t.Fatal("runner profile")
+	}
+}
+
 func TestOfflineBoundary(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "example.yaml")
@@ -89,13 +101,13 @@ func TestOfflineBoundary(t *testing.T) {
 	if _, e := snapshot(file, 5); e != Invalid {
 		t.Fatal(e)
 	}
-	if _, e := Offline(file, ""); e != Invalid {
+	if _, e := Offline(file, "", RunnerPins{}); e != Invalid {
 		t.Fatal(e)
 	}
-	if _, e := Offline("", file); e != Invalid {
+	if _, e := Offline("", file, RunnerPins{}); e != Invalid {
 		t.Fatal(e)
 	}
-	if _, e := Offline("", ""); e != nil {
+	if _, e := Offline("", "", RunnerPins{}); e != nil {
 		t.Fatal(e)
 	}
 	for _, q := range []WorkflowDraft{{Engine: "argo", Name: "--help", Tool: "terraform"}, {Engine: "tekton", Name: "demo", Tool: "arbitrary"}, {Engine: "argo", Name: "demo", Tool: "opentofu", Preset: "../x"}} {

@@ -20,18 +20,20 @@ func run() error {
 	offline := flag.Bool("offline", false, "cluster-free authoring and reference tools")
 	cli := flag.String("cli", "", "absolute path to pinned kubectl-iacstack (offline only)")
 	workflow := flag.String("workflow", "", "one existing public workflow YAML (offline only)")
+	var runners stack.RunnerPins
+	runners.Flags(flag.CommandLine)
 	flag.Parse()
 	if *offline {
 		if *config != "" || *kube != "" || flag.NArg() != 0 {
 			return stack.Invalid
 		}
-		m, err := stack.Offline(*cli, *workflow)
+		m, err := stack.Offline(*cli, *workflow, runners)
 		if err != nil {
 			return err
 		}
 		return m.Run(context.Background(), &mcp.StdioTransport{MaxLineLength: 64 << 10})
 	}
-	if *cli != "" || *workflow != "" {
+	if *cli != "" || *workflow != "" || runners != (stack.RunnerPins{}) {
 		return stack.Invalid
 	}
 	b, err := os.ReadFile(*config)

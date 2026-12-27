@@ -15,8 +15,9 @@ base = [console, "-server", server, "-offline"]
 canary = "SYNTHETIC_DO_NOT_ECHO_531"
 
 
-def call(*rows, plugin=True, file=None):
+def call(*rows, plugin=True, file=None, pins=()):
     cmd = base + (["-cli", cli] if plugin else []) + (["-workflow", file] if file else [])
+    cmd.extend(pins)
     wire = "".join(json.dumps(dict(name=k, arguments=q)) + "\n" for k, q in rows)
     p = subprocess.run(cmd, input=wire, capture_output=True, text=True, timeout=50, check=True,
                        env={"HOME": "/nonexistent", "KUBECONFIG": "/nonexistent", "LAB_SENTINEL": canary})
@@ -76,16 +77,23 @@ with tempfile.TemporaryDirectory() as tmp:
         p = subprocess.run([server, "-offline", *args], input=b"", capture_output=True, timeout=10)
         assert p.returncode and canary.encode() not in p.stdout + p.stderr
     print("PASS invalid document, pin, symlink, mode isolation and redaction")
+    # Placeholder digests for offline CLI parity and dry-run only. Never submitted for execution.
+    test_image = "registry.invalid/test/recipe@sha256:" + "3" * 64
+    q = dict(name="demo", engine="argo", tool="terraform")
+    assert call(("generate_workflow", q)) == ["Unsupported"]
+    assert call(("generate_workflow", dict(q,preset="policy-gate")), pins=["-terraform-runner", test_image]) == ["Unsupported"]
+    assert call(("generate_workflow", q), pins=["-opentofu-runner", test_image]) == ["Unsupported"]
     for engine in ("argo", "tekton"):
         for tool, preset in [("terraform", "manual-approval"), ("opentofu", "policy-gate"), ("opentofu", "direct-apply")]:
             name = "test-" + engine + "-" + preset
             q = dict(name=name, engine=engine, tool=tool, preset=preset)
-            out, = call(("generate_workflow", q))
+            out, = call(("generate_workflow", q), pins=["-" + tool + "-runner",test_image,"-runner-gate-v121"])
             assert out["passed"] and out["generationExit"] == 0
+            assert test_image in out["workflowYAML"] and "localhost/iacstack-workflow" not in out["workflowYAML"]
             file.write_text(out["workflowYAML"])
             target = Path(tmp) / name
             subprocess.run([cli, "generate", "workflow", "--name", name, "--engine", engine, "--tool", tool,
-                            "--preset", preset, "--backend", "pvc", "--output", name], check=True,
+                            "--preset", preset, "--backend", "pvc", "--runner-image",test_image,"--output", name], check=True,
                            cwd=tmp, stdout=subprocess.DEVNULL, timeout=15)
             assert file.read_bytes() == (target / "workflow.yaml").read_bytes()
             assert out["exampleYAML"] == (target / "examples/stack.example.yaml").read_text()
