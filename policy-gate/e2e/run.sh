@@ -4,12 +4,26 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 [[ "$(uname -sm)" == "Linux x86_64" ]]
-unset GATE_TEST_RELEASE GATE_TEST_SOURCE_MAP
+unset GATE_TEST_RELEASE GATE_TEST_SOURCE_MAP GATE_TEST_OFFICIAL_CONTRACT
+checksum_hash=c37546b8d41b799d4bd63c1c0b62c452780d00edc69921da7917d1337f37681a
+archive_hash=bb05d164aa0ddba10ca87cf606fa5820ba69314e0a216da09549b2464de84a1b
+binary_hash=459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2
 case "${1:-source}" in
   source) sha=726ca866471a3e96a9ed761049dcb647236ac850 ;;
   source-map) sha=23f70942a70ddffe8d48e02349fe9e92c943894d; export GATE_TEST_SOURCE_MAP=1 ;;
   official) sha=8f089017af714b4181af9b10e01b05e517fa3ba3
     export GATE_TEST_RELEASE=v1.2.1 ;;
+  official-source-map)
+    # No synthetic substitute: the reviewed manifest is required and the
+    # exact official Gate binary must support the future release pin.
+    upstream=$(python3 -B ../scripts/gate_release_guard.py manifest release-upstream.json)
+    sha=$(jq -er .commit <<<"$upstream")
+    export GATE_TEST_OFFICIAL_CONTRACT="$sha" GATE_TEST_SOURCE_MAP=1
+    export GATE_TEST_RELEASE=$(jq -er .tag <<<"$upstream")
+    checksum_hash=$(jq -er .checksumsSha256 <<<"$upstream")
+    archive_hash=$(jq -er .archiveSha256 <<<"$upstream")
+    binary_hash=$(jq -er .binarySha256 <<<"$upstream")
+    ;;
   *) exit 2 ;;
 esac
 lab=$(mktemp -d /tmp/gate-mcp-test.XXXXXXXX)
@@ -32,23 +46,31 @@ else
     tar xz -C "$sourceDir" --strip-components=1
 fi
 echo "Testing IaC Policy Gate CLI from $sha"
-if [[ "${GATE_TEST_RELEASE:-}" == v1.2.1 ]]; then
+if [[ -n "${GATE_TEST_RELEASE:-}" ]]; then
   (
     cd "$lab"
-    base=https://github.com/iacstack/iac-policy-gate/releases/download/v1.2.1
-    asset=iac-policy-gate_v1.2.1_linux_amd64.tar.gz
+    base="https://github.com/iacstack/iac-policy-gate/releases/download/$GATE_TEST_RELEASE"
+    asset="iac-policy-gate_${GATE_TEST_RELEASE}_linux_amd64.tar.gz"
     curl -4fsSL --retry 3 "$base/SHA256SUMS" -o SHA256SUMS
-    echo 'c37546b8d41b799d4bd63c1c0b62c452780d00edc69921da7917d1337f37681a  SHA256SUMS' | sha256sum -c -
+    echo "$checksum_hash  SHA256SUMS" | sha256sum -c -
     curl -4fsSL --retry 3 "$base/$asset" -o "$asset"
-    grep -Fx "bb05d164aa0ddba10ca87cf606fa5820ba69314e0a216da09549b2464de84a1b  $asset" SHA256SUMS | sha256sum -c -
+    grep -Fx "$archive_hash  $asset" SHA256SUMS | sha256sum -c -
     tar xzf "$asset" iac-policy-gate
-    echo '459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2  iac-policy-gate' | sha256sum -c -
+    echo "$binary_hash  iac-policy-gate" | sha256sum -c -
     cp iac-policy-gate bin/gate
   )
 else
   (cd "$sourceDir" && CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$lab/bin/gate" ./cmd/iac-policy-gate)
 fi
-CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -o "$lab/bin/server" ./cmd/iac-policy-gate-mcp
+if [[ -n "${GATE_PACKAGE_SERVER:-}" ]]; then
+  [[ "$GATE_PACKAGE_SERVER" = /* && -f "$GATE_PACKAGE_SERVER" && ! -L "$GATE_PACKAGE_SERVER" && -x "$GATE_PACKAGE_SERVER" ]]
+  cp "$GATE_PACKAGE_SERVER" "$lab/bin/server"
+else
+  CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -o "$lab/bin/server" ./cmd/iac-policy-gate-mcp
+fi
+if [[ -n "${GATE_PACKAGE_CONSOLE:-}" ]]; then
+  [[ "$GATE_PACKAGE_CONSOLE" = /* && -f "$GATE_PACKAGE_CONSOLE" && ! -L "$GATE_PACKAGE_CONSOLE" && -x "$GATE_PACKAGE_CONSOLE" ]]
+fi
 sha256sum "$lab/bin/gate" "$lab/bin/server" | cut -d' ' -f1
 
 # These are the only plans created by the harness. No backend, apply,

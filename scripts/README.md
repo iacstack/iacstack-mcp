@@ -4,7 +4,7 @@ Use a clean checkout on Linux amd64 with Git, Go 1.27.5, Bash, GNU coreutils, GN
 
 ## Local Stack development
 
-Root VERSION remains the joint v0.1.0 and Gate version. Stack uses stack/VERSION. Run `bash scripts/version.sh generate stack` after an approved Stack version change and commit the generated constant before packaging. See [ADR 0009](../docs/adr/0009-local-component-versions.md).
+Root VERSION preserves the historical joint v0.1.0. Stack and Gate use stack/VERSION and policy-gate/VERSION respectively. Run `bash scripts/version.sh generate stack` after an approved Stack version change and commit the generated constant before packaging. See [ADR 0009](../docs/adr/0009-local-component-versions.md).
 
 ```sh
 bash scripts/version.sh check
@@ -48,3 +48,16 @@ These commands are for development and independent reproduction only; they are n
 4. Verify the public tag, Latest status, SHA256SUMS, both archives, extracted BUILD and real installed consoles again. Record the release URL, revision, run and hashes. No registry, marketplace or extra site is involved.
 
 **Em português** — Os comandos acima geram e verificam pacotes locais. A publicação é manual e exige autorização, homologação do código revisado, CI dos dois servidores e do empacotamento no mesmo SHA da main. Confira o contrato do controller antes de divulgar compatibilidade. Valide os arquivos públicos e a indicação Latest. Preserve as referências originais e investigue qualquer falha antes de retomar.
+
+
+## Proposed independent Gate 0.2.0 release
+
+See [draft ADR 0011](../docs/adr/0011-gate-independent-release.md). The Gate-only workflow is separate from Stack. Before the new Gate official upstream release is available, test a private development package only:
+
+```sh
+out=$(mktemp -d)
+bash scripts/package.sh "$out/dist" --local-component policy-gate
+python3 -B scripts/inspect_gate_package.py "$out/dist" "$out/extract" "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" local-development
+```
+
+No release channel is allowed without the reviewed upstream manifest, actual downloadable upstream CLI and installed qualification. The planned tag `gate-v0.2.0` is not repository-wide Latest. Obtain separate exact G2 on the immutable Gate-only artifact before manual promotion. This change does not republish or modify either existing tag.

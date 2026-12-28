@@ -213,14 +213,17 @@ func TestStdio(t *testing.T) {
 	}
 	c := setup(t, lab, root)
 	status, version := "Development", "dev"
-	if os.Getenv("GATE_TEST_RELEASE") == "v1.2.1" {
+	if released := os.Getenv("GATE_TEST_RELEASE"); released != "" {
 		c.Contract = gate.ReleaseContract
-		status, version = "Verified", "v1.2.1"
+		status, version = "Verified", released
 	}
 	provenance := os.Getenv("GATE_TEST_SOURCE_MAP") == "1"
 	expectedSource := map[string]string{}
 	if provenance {
 		c.Contract = gate.SourceCandidateContract
+		if official := os.Getenv("GATE_TEST_OFFICIAL_CONTRACT"); official != "" {
+			c.Contract = official
+		}
 		for _, engine := range []string{"terraform", "tofu"} {
 			id := engine + "-offlist"
 			in := c.Inputs[id]
@@ -270,6 +273,28 @@ func TestStdio(t *testing.T) {
 		caps := s.call(t, "capabilities", object{}, false)
 		if caps["status"] != status || caps["cliVersion"] != version || caps["supportedContract"] != c.Contract || caps["exportSARIF"] != true || caps["sourceMapSupported"] != provenance {
 			t.Fatal("capability")
+		}
+		if want := os.Getenv("GATE_EXPECTED_SERVER_VERSION"); want != "" && caps["serverVersion"] != want {
+			t.Fatal("packaged server version mismatch")
+		}
+		if console := os.Getenv("GATE_PACKAGE_CONSOLE"); console != "" {
+			path := filepath.Join(t.TempDir(), "profile.json")
+			raw, e := json.Marshal(c)
+			check(t, e)
+			check(t, os.WriteFile(path, raw, 0600))
+			cmd := exec.CommandContext(t.Context(), console, "-server", filepath.Join(lab, "bin/server"), "-config", path)
+			cmd.Env = []string{"LANG=C", "GOMAXPROCS=2"}
+			cmd.Stdin = strings.NewReader("{\"name\":\"capabilities\",\"arguments\":{}}\n")
+			b, e := cmd.Output()
+			check(t, e)
+			safe(t, b)
+			var response struct {
+				Data object `json:"data"`
+			}
+			check(t, json.Unmarshal(b, &response))
+			if !reflect.DeepEqual(response.Data, caps) {
+				t.Fatal("packaged console capabilities mismatch")
+			}
 		}
 		catalog := s.call(t, "list_profiles", object{}, false)
 		if len(catalog["profiles"].([]any)) != len(c.Profiles) {
