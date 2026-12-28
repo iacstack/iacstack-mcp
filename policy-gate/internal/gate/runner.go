@@ -53,7 +53,7 @@ func New(ctx context.Context, c Config) (*Service, error) {
 		return nil, e
 	}
 	s := &Service{cfg: c, cap: Capabilities{Version: Version, MaxInput: maxInput, Status: "Unsupported"}, profiles: map[string]*enrollment{}, busy: make(chan struct{}, 1), reviews: map[string]*review{}}
-	if c.Contract != Contract && c.Contract != ReleaseContract {
+	if c.Contract != Contract && c.Contract != ReleaseContract && c.Contract != SourceCandidateContract {
 		return s, nil
 	}
 	if c.Contract == ReleaseContract && c.BinaryDigest != releaseDigest {
@@ -112,9 +112,16 @@ func (s *Service) initialize(ctx context.Context) error {
 		}
 		s.profiles[id] = a
 	}
-	// Source-map flags are intentionally not enabled for either existing pinned
-	// contract, even if an executable unexpectedly prints new options in help.
-	// Enable only when a separately qualified future exact contract is added.
+	// Source-map flags are allowed only for the explicit source candidate, not
+	// for a published v1.2.1 or historical development contract. The operator
+	// still enrolls the exact local executable digest; a development pin does
+	// not establish a downloadable release.
+	if s.cfg.Contract == SourceCandidateContract {
+		if !strings.Contains(usage, "--source-map") || !strings.Contains(usage, "--source-root") {
+			return nil
+		}
+		s.cap.SourceMap = true
+	}
 	for _, in := range s.cfg.Inputs {
 		if in.SourceMap != nil && !s.cap.SourceMap {
 			return unsupported

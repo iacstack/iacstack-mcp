@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Future source-map enrollment is operator-controlled. Each permitted file's
@@ -29,7 +30,15 @@ const maxSourceFile = 1 << 20
 const maxSourceTotal = 8 << 20
 
 func validPin(p Pin, suffix string) bool {
-	return relative(p.Path) && strings.HasSuffix(p.Path, suffix) && digestPattern.MatchString(p.Digest)
+	if !relative(p.Path) || !strings.HasSuffix(p.Path, suffix) || !digestPattern.MatchString(p.Digest) {
+		return false
+	}
+	for _, part := range strings.Split(p.Path, "/") {
+		if strings.HasPrefix(part, ".") {
+			return false
+		}
+	}
+	return true
 }
 func (e SourceEnrollment) valid() bool {
 	if !validPin(e.Manifest, ".json") || len(e.Files) == 0 || len(e.Files) > 64 {
@@ -117,7 +126,14 @@ func prepareSource(root string, enrollment SourceEnrollment, plan []byte) (*sour
 			}
 			ss.files[ent.URI] = raw
 		}
-		if ent.Line > bytes.Count(raw, []byte("\n"))+1 {
+		if !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
+			return nil, invalid
+		}
+		lines := bytes.Count(raw, []byte("\n"))
+		if raw[len(raw)-1] != '\n' {
+			lines++
+		}
+		if ent.Line > lines {
 			return nil, invalid
 		}
 		ss.entries[key] = location{URI: ent.URI, Line: ent.Line}

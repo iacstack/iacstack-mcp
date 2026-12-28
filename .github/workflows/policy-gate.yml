@@ -42,3 +42,5 @@ jobs:
         run: |
           bash e2e/run.sh source
           bash e2e/run.sh official
+      - name: Verify explicitly pinned development source-map candidate (no release support)
+        run: bash e2e/run.sh source-map

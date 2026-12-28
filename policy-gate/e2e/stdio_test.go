@@ -191,6 +191,9 @@ func direct(t *testing.T, c gate.Config, id, profile string) (object, int) {
 	if p.Advisory != nil {
 		args = append(args, "--decision-policy", filepath.Join(c.PolicyRoot, p.Advisory.Path))
 	}
+	if in.SourceMap != nil {
+		args = append(args, "--source-map", filepath.Join(c.InputRoot, in.SourceMap.Manifest.Path), "--source-root", c.InputRoot)
+	}
 	cmd := exec.CommandContext(t.Context(), c.Binary, args...)
 	cmd.Env = []string{"PATH=/nonexistent", "GOMAXPROCS=2"}
 	cmd.Dir = c.InputRoot
@@ -214,6 +217,50 @@ func TestStdio(t *testing.T) {
 		c.Contract = gate.ReleaseContract
 		status, version = "Verified", "v1.2.1"
 	}
+	provenance := os.Getenv("GATE_TEST_SOURCE_MAP") == "1"
+	expectedSource := map[string]string{}
+	if provenance {
+		c.Contract = gate.SourceCandidateContract
+		for _, engine := range []string{"terraform", "tofu"} {
+			id := engine + "-offlist"
+			in := c.Inputs[id]
+			plan := read(t, filepath.Join(c.InputRoot, in.Path))
+			src := read(t, filepath.Join(lab, engine, "main.tf"))
+			path := engine + "/main.tf"
+			check(t, os.MkdirAll(filepath.Join(c.InputRoot, engine), 0700))
+			check(t, os.WriteFile(filepath.Join(c.InputRoot, path), src, 0600))
+			modes := []string{"mapped"}
+			if engine == "terraform" {
+				modes = append(modes, "partial")
+			}
+			if engine == "tofu" {
+				modes = append(modes, "unknown")
+			}
+			for _, mode := range modes {
+				key := id
+				entry := object{"resource_address": "terraform_data.local", "attribute": "input", "uri": path, "source_digest": sum(src), "start_line": 5}
+				entries := []object{entry}
+				switch mode {
+				case "partial":
+					key += "-partial"
+					delete(entry, "attribute")
+					entry["start_line"] = 4
+				case "unknown":
+					key += "-unknown"
+					entries = []object{}
+				}
+				mapPath := engine + "/source-map-" + mode + ".json"
+				mapping := object{"schema_version": "1", "plan_digest": sum(plan), "locations": entries}
+				raw, e := json.Marshal(mapping)
+				check(t, e)
+				check(t, os.WriteFile(filepath.Join(c.InputRoot, mapPath), raw, 0600))
+				var registered gate.Input = in
+				registered.SourceMap = &gate.SourceEnrollment{Manifest: gate.Pin{Path: mapPath, Digest: sum(raw)}, Files: []gate.Pin{{Path: path, Digest: sum(src)}}}
+				c.Inputs[key] = registered
+				expectedSource[key] = mode
+			}
+		}
+	}
 	s := connect(t, lab, c)
 	t.Run("discovery", func(t *testing.T) {
 		want := []string{"capabilities", "describe_rule", "evaluate_iam", "evaluate_plan", "explain_findings", "export_sarif", "list_profiles", "review_input", "summarize_review"}
@@ -221,7 +268,7 @@ func TestStdio(t *testing.T) {
 			t.Fatal("unexpected tools")
 		}
 		caps := s.call(t, "capabilities", object{}, false)
-		if caps["status"] != status || caps["cliVersion"] != version || caps["supportedContract"] != c.Contract || caps["exportSARIF"] != true || caps["sourceMapSupported"] != false {
+		if caps["status"] != status || caps["cliVersion"] != version || caps["supportedContract"] != c.Contract || caps["exportSARIF"] != true || caps["sourceMapSupported"] != provenance {
 			t.Fatal("capability")
 		}
 		catalog := s.call(t, "list_profiles", object{}, false)
@@ -229,7 +276,7 @@ func TestStdio(t *testing.T) {
 			t.Fatal("profiles")
 		}
 		guide := s.call(t, "review_input", object{"input": "passing"}, false)
-		if guide["evaluationTool"] != "evaluate_plan" || guide["sourceMapping"] != "UnavailableForPinnedPlanContract" || len(guide["profiles"].([]any)) != 2 {
+		if guide["evaluationTool"] != "evaluate_plan" || guide["sourceMapping"] != map[bool]string{true: "NoEnrolledSourceMap", false: "UnavailableForPinnedPlanContract"}[provenance] || len(guide["profiles"].([]any)) != 2 {
 			t.Fatal("review guide")
 		}
 		iamGuide := s.call(t, "review_input", object{"input": "identity"}, false)
@@ -241,16 +288,21 @@ func TestStdio(t *testing.T) {
 			t.Fatal("rule metadata")
 		}
 	})
-	for _, tc := range []struct {
+	type scenario struct {
 		id, p, decision string
 		count           int
-	}{
+	}
+	scenarios := []scenario{
 		{"passing", "uat", "Allow", 0}, {"passing", "prod", "RequireApproval", 0}, {"failing", "uat", "Deny", 1}, {"unknown", "uat", "Deny", 0},
 		{"review", "common", "", 2}, {"review", "iam", "", 7}, {"review", "combined", "", 1}, {"review", "fsbp", "", -1},
 		{"terraform-dev", "inputs", "", 0}, {"terraform-offlist", "inputs", "", 1}, {"tofu-dev", "inputs", "", 0}, {"tofu-offlist", "inputs", "", 1},
 		{"identity", "iam", "", 1}, {"trust", "iam", "", 1}, {"resource", "iam", "", 1}, {"malformed", "iam", "", 0},
 		{"secret", "uat", "Deny", 1}, {"state", "uat", "", -2}, {"duplicate", "iam", "", -2},
-	} {
+	}
+	if provenance {
+		scenarios = append(scenarios, scenario{"terraform-offlist-partial", "inputs", "", 1}, scenario{"tofu-offlist-unknown", "inputs", "", 1})
+	}
+	for _, tc := range scenarios {
 		t.Run(tc.id+"-"+tc.p, func(t *testing.T) {
 			raw, code := direct(t, c, tc.id, tc.p)
 			tool := "evaluate_plan"
@@ -292,8 +344,21 @@ func TestStdio(t *testing.T) {
 			if summary["findings"] != v["findings"] || summary["indeterminateObservations"] != v["unresolvedObservations"] || summary["deploymentDecision"] != nil {
 				t.Fatal("review summary changed evidence")
 			}
-			if tool == "evaluate_plan" && (summary["mappedFindings"] != float64(0) || summary["partialFindings"] != float64(0) || summary["unmappedFindings"] != v["findings"]) {
+			if tool == "evaluate_plan" && c.Inputs[tc.id].SourceMap == nil && (summary["mappedFindings"] != float64(0) || summary["partialFindings"] != float64(0) || summary["unmappedFindings"] != v["findings"]) {
 				t.Fatal("invented coverage")
+			}
+			if c.Inputs[tc.id].SourceMap != nil {
+				want := expectedSource[tc.id]
+				counts := map[string]float64{"mappedFindings": 0, "partialFindings": 0, "unmappedFindings": 0}
+				counts[map[string]string{"mapped": "mappedFindings", "partial": "partialFindings", "unknown": "unmappedFindings"}[want]] = 1
+				for field, n := range counts {
+					if summary[field] != n {
+						t.Fatal("source coverage mismatch", field)
+					}
+				}
+				if v["sourceMapDigest"] != c.Inputs[tc.id].SourceMap.Manifest.Digest {
+					t.Fatal("source map identity mismatch")
+				}
 			}
 			var findings []object
 			unresolved := 0
@@ -312,8 +377,26 @@ func TestStdio(t *testing.T) {
 					if tc.id == "identity" && (item["location"].(object)["start_line"] != float64(4) || item["evidence"].(object)["statement_index"] != float64(0) || item["remediation"] == nil) {
 						t.Fatal("IAM evidence")
 					}
-					if tool == "evaluate_plan" && item["location"] != nil {
-						t.Fatal("invented mapping")
+					if tool == "evaluate_plan" {
+						if c.Inputs[tc.id].SourceMap == nil && item["location"] != nil {
+							t.Fatal("invented mapping")
+						}
+						if c.Inputs[tc.id].SourceMap != nil {
+							source, ok := item["sourceProvenance"].(object)
+							if !ok || source["status"] != expectedSource[tc.id] {
+								t.Fatal("wrong source status")
+							}
+							switch expectedSource[tc.id] {
+							case "mapped":
+								if source["kind"] != "operator_supplied_attribute" || source["reason"] != "exact_metadata" || item["location"].(object)["start_line"] != float64(5) || !reflect.DeepEqual(item["location"], f["location"]) {
+									t.Fatal("wrong mapped source")
+								}
+							case "partial", "unknown":
+								if source["kind"] != nil || source["reason"] != map[string]string{"partial": "resource_only", "unknown": "missing_metadata"}[expectedSource[tc.id]] || item["location"] != nil {
+									t.Fatal("unverified source got a location")
+								}
+							}
+						}
 					}
 					if tc.id == "secret" && item["addressRedacted"] != true {
 						t.Fatal("private address")
@@ -414,6 +497,7 @@ func TestStdio(t *testing.T) {
 				p.ContentDigest = sum([]byte("wrong"))
 				bad.Profiles["iam"] = p
 			case "sourceMap":
+				bad.Contract = gate.ReleaseContract
 				in := bad.Inputs["passing"]
 				in.SourceMap = &gate.SourceEnrollment{Manifest: gate.Pin{Path: "map.json", Digest: sum([]byte("map"))}, Files: []gate.Pin{{Path: "main.tf", Digest: sum([]byte("source"))}}}
 				bad.Inputs["passing"] = in
@@ -448,6 +532,7 @@ func TestStdio(t *testing.T) {
 		s.call(t, "describe_rule", object{"profile": "common", "rule": "iam.pass-role"}, true)
 		s.call(t, "review_input", object{"input": "../private.json"}, true)
 		s.call(t, "review_input", object{"input": "review", "path": "../private.json"}, true)
+		s.call(t, "evaluate_plan", object{"input": "passing", "profile": "uat", "sourceMap": "../private.json"}, true)
 		s.call(t, "summarize_review", object{"reviewId": strings.Repeat("X", 26)}, true)
 		s.call(t, "explain_findings", object{"reviewId": strings.Repeat("X", 26)}, true)
 		s.call(t, "export_sarif", object{"reviewId": "none", "path": "../output"}, true)
