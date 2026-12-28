@@ -127,6 +127,7 @@ func (s *Service) Server() *mcp.Server {
 	}
 	add(m, "list_profiles", "List authorized profiles, rules, pack versions, digests and input IDs.", true, s.list)
 	add(m, "describe_rule", "Read reviewed rule metadata for an authorized profile.", true, s.describe)
+	add(m, "review_input", "Guide a review of one enrolled input using only its allowed profiles; no filesystem path, shell, or policy alteration.", true, s.reviewInput)
 	if s.cap.Plan {
 		add(m, "evaluate_plan", "Evaluate an enrolled Terraform or OpenTofu plan. Only a configured deployment policy returns a decision. Check status and exitCode.", true, func(ctx context.Context, q EvaluationInput) (Evaluation, error) { return s.evaluate(ctx, q, false) })
 	}
@@ -134,6 +135,7 @@ func (s *Service) Server() *mcp.Server {
 		add(m, "evaluate_iam", "Review one enrolled IAM document with its configured kind. No deployment decision or effective permissions.", true, func(ctx context.Context, q EvaluationInput) (Evaluation, error) { return s.evaluate(ctx, q, true) })
 	}
 	add(m, "explain_findings", "Page failed and indeterminate observations of this session. Guidance is advisory data. Limit 50.", true, s.explain)
+	add(m, "summarize_review", "Summarize a completed review's failed findings, indeterminate observations and source coverage, without deriving a deployment decision.", true, s.summarizeReview)
 	if s.cap.SARIF {
 		add(m, "export_sarif", "Save the sanitized Gate SARIF sidecar once in the configured private directory. Never uploads.", false, s.exportSARIF)
 	}

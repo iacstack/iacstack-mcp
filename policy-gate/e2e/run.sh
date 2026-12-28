@@ -4,9 +4,10 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 [[ "$(uname -sm)" == "Linux x86_64" ]]
-unset GATE_TEST_RELEASE
+unset GATE_TEST_RELEASE GATE_TEST_SOURCE_MAP
 case "${1:-source}" in
   source) sha=726ca866471a3e96a9ed761049dcb647236ac850 ;;
+  source-map) sha=23f70942a70ddffe8d48e02349fe9e92c943894d; export GATE_TEST_SOURCE_MAP=1 ;;
   official) sha=8f089017af714b4181af9b10e01b05e517fa3ba3
     export GATE_TEST_RELEASE=v1.2.1 ;;
   *) exit 2 ;;

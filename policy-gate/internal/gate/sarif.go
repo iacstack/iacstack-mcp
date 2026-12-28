@@ -24,12 +24,13 @@ type sarifRun struct {
 	} `json:"tool"`
 	Results    []sarifResult `json:"results"`
 	Properties struct {
-		Summary  *Summary `json:"summary"`
-		Profile  string   `json:"profile"`
-		Plan     string   `json:"plan_digest,omitempty"`
-		Document string   `json:"document_digest,omitempty"`
-		Kind     string   `json:"document_kind,omitempty"`
-		Source   struct {
+		Summary         *Summary `json:"summary"`
+		Profile         string   `json:"profile"`
+		Plan            string   `json:"plan_digest,omitempty"`
+		SourceMapDigest string   `json:"source_map_digest,omitempty"`
+		Document        string   `json:"document_digest,omitempty"`
+		Kind            string   `json:"document_kind,omitempty"`
+		Source          struct {
 			Digest string            `json:"content_digest"`
 			Packs  map[string]string `json:"packs,omitempty"`
 		} `json:"policy_source"`
@@ -44,13 +45,14 @@ type sarifResult struct {
 		Text string `json:"text"`
 	} `json:"message"`
 	Properties struct {
-		ID        string    `json:"finding_id"`
-		Severity  string    `json:"severity"`
-		Resource  string    `json:"resource_address"`
-		Attribute string    `json:"attribute,omitempty"`
-		Evidence  *Evidence `json:"evidence,omitempty"`
-		Mapping   string    `json:"source_mapping"`
-		Hint      string    `json:"remediation,omitempty"`
+		ID         string            `json:"finding_id"`
+		Severity   string            `json:"severity"`
+		Resource   string            `json:"resource_address"`
+		Attribute  string            `json:"attribute,omitempty"`
+		Evidence   *Evidence         `json:"evidence,omitempty"`
+		Mapping    string            `json:"source_mapping"`
+		Hint       string            `json:"remediation,omitempty"`
+		Provenance *SourceProvenance `json:"source_provenance,omitempty"`
 	} `json:"properties"`
 	Locations []struct {
 		Physical struct {
@@ -74,6 +76,9 @@ func safeSARIF(b []byte, result Evaluation, items []Finding) ([]byte, error) {
 	if r.Tool.Driver.Name != "IaC Policy Gate" || r.Results == nil || result.Findings == nil || len(r.Results) != *result.Findings || !reflect.DeepEqual(p.Summary, result.Summary) || p.Profile != result.GateProfile || p.Source.Digest != result.ContentDigest || !maps.Equal(p.Source.Packs, result.Packs) {
 		return nil, invalid
 	}
+	if p.SourceMapDigest != result.SourceMapDigest {
+		return nil, invalid
+	}
 	if result.Kind == "plan" {
 		if p.Plan != result.InputDigest || p.Document != "" || p.Kind != "" {
 			return nil, invalid
@@ -93,7 +98,7 @@ func safeSARIF(b []byte, result Evaluation, items []Finding) ([]byte, error) {
 		x := &r.Results[idx]
 		idx++
 		level := map[string]string{"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}[f.Severity]
-		if x.Level != level || x.Rule != f.Rule || x.Properties.ID != f.ID || x.Properties.Severity != f.Severity || x.Properties.Mapping != f.Mapping {
+		if x.Level != level || x.Rule != f.Rule || x.Properties.ID != f.ID || x.Properties.Severity != f.Severity || x.Properties.Mapping != f.Mapping || !reflect.DeepEqual(x.Properties.Provenance, f.Provenance) {
 			return nil, invalid
 		}
 		registry[x.Rule] = true

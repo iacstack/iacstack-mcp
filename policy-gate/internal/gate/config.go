@@ -22,9 +22,11 @@ import (
 const (
 	Contract        = "726ca866471a3e96a9ed761049dcb647236ac850"
 	ReleaseContract = "8f089017af714b4181af9b10e01b05e517fa3ba3"
-	releaseDigest   = "sha256:459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2"
-	maxInput        = 8 << 20
-	maxReport       = 4 << 20
+	// Exact opt-in development candidate. This is not a public release.
+	SourceCandidateContract = "23f70942a70ddffe8d48e02349fe9e92c943894d"
+	releaseDigest           = "sha256:459d3e3cd6030c8a0128a9340ce07e3ff7049c8dea3a9f1bbd92361c1ff7ebe2"
+	maxInput                = 8 << 20
+	maxReport               = 4 << 20
 )
 
 var (
@@ -51,10 +53,11 @@ type Config struct {
 	Inputs       map[string]Input   `json:"inputs"`
 }
 type Input struct {
-	Path            string   `json:"path"`
-	Kind            string   `json:"kind"`
-	Profiles        []string `json:"profiles"`
-	PublicAddresses []string `json:"publicAddresses,omitempty"`
+	Path            string            `json:"path"`
+	Kind            string            `json:"kind"`
+	Profiles        []string          `json:"profiles"`
+	PublicAddresses []string          `json:"publicAddresses,omitempty"`
+	SourceMap       *SourceEnrollment `json:"sourceMap,omitempty"`
 }
 type Pin struct {
 	Path   string `json:"path"`
@@ -168,6 +171,9 @@ func (c Config) validate() error {
 	}
 	for id, in := range c.Inputs {
 		if !alias.MatchString(id) || !relative(in.Path) || !strings.HasSuffix(in.Path, ".json") || !slices.Contains([]string{"plan", "identity", "resource", "trust"}, in.Kind) || len(in.Profiles) == 0 || len(in.PublicAddresses) > 128 {
+			return invalid
+		}
+		if in.SourceMap != nil && (in.Kind != "plan" || !in.SourceMap.valid()) {
 			return invalid
 		}
 		for _, n := range in.Profiles {
