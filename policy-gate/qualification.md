@@ -42,3 +42,10 @@ These rows count different units and should not be added. Local module verificat
 - The tests certify neither hosted code scanning nor the entire range of arbitrary custom policies, client hosts, plan versions or deployment contexts. There is no live business approval, IAM effective-permission calculation or HCL location inference. The server remains a local review tool.
 
 See [filtered test events](evidence.txt) and the [operator guide](README.md).
+
+
+## Adoption and source-provenance candidate, 2026-12-28 UTC
+
+On a separate checkout of Stack MCP main `1fc23e4bb95b51f828ca51367da04f0e8683c5d8`, tested the Gate module only with Go 1.27.5, Linux amd64. `go test -race -mod=readonly ./...`, `go vet ./...`, `go mod verify` and `go mod tidy -diff` passed. The real `bash e2e/run.sh official` suite verified the public v1.2.1 archive and binary hashes above, ran all 23 stdio cases successfully and validated all 17 sanitized OASIS SARIF exports. Terraform 1.17.2 and OpenTofu 1.13.13 generated only disposable local terraform_data plans; no apply or AWS. New guide and summary assertions checked tool discovery, allowed input profiles, matching counts and denial of arbitrary caller arguments.
+
+The future source-map compatibility tests are synthetic until the exact new Gate candidate is independently available: pinned manifest/plan/source bytes, repeated module-instance addresses, exact attribute vs resource-only evidence, stale or unapproved sources, unsupported enum, forged locations and SARIF consistency. Existing contracts remain source-map-disabled. Running the new transport against a future released/pinned Gate binary and qualifying a new versioned archive are separate required evidence. No component version or published release was changed. Suggested component-specific promotion tag is `gate-v0.2.0`, preserving the current Stack-only Latest and old joint v0.1.0; this requires a separately reviewed distribution change.

@@ -216,17 +216,25 @@ func TestStdio(t *testing.T) {
 	}
 	s := connect(t, lab, c)
 	t.Run("discovery", func(t *testing.T) {
-		want := []string{"capabilities", "describe_rule", "evaluate_iam", "evaluate_plan", "explain_findings", "export_sarif", "list_profiles"}
+		want := []string{"capabilities", "describe_rule", "evaluate_iam", "evaluate_plan", "explain_findings", "export_sarif", "list_profiles", "review_input", "summarize_review"}
 		if !slices.Equal(s.tools(t), want) {
 			t.Fatal("unexpected tools")
 		}
 		caps := s.call(t, "capabilities", object{}, false)
-		if caps["status"] != status || caps["cliVersion"] != version || caps["supportedContract"] != c.Contract || caps["exportSARIF"] != true {
+		if caps["status"] != status || caps["cliVersion"] != version || caps["supportedContract"] != c.Contract || caps["exportSARIF"] != true || caps["sourceMapSupported"] != false {
 			t.Fatal("capability")
 		}
 		catalog := s.call(t, "list_profiles", object{}, false)
 		if len(catalog["profiles"].([]any)) != len(c.Profiles) {
 			t.Fatal("profiles")
+		}
+		guide := s.call(t, "review_input", object{"input": "passing"}, false)
+		if guide["evaluationTool"] != "evaluate_plan" || guide["sourceMapping"] != "UnavailableForPinnedPlanContract" || len(guide["profiles"].([]any)) != 2 {
+			t.Fatal("review guide")
+		}
+		iamGuide := s.call(t, "review_input", object{"input": "identity"}, false)
+		if iamGuide["evaluationTool"] != "evaluate_iam" {
+			t.Fatal("IAM guide")
 		}
 		rule := s.call(t, "describe_rule", object{"profile": "iam", "rule": "iam.pass-role"}, false)
 		if rule["pack"] != "aws-iam" || rule["severity"] != "high" || rule["remediation"] == nil {
@@ -280,6 +288,13 @@ func TestStdio(t *testing.T) {
 				t.Fatal("missing uncertainty")
 			}
 			id := v["reviewId"]
+			summary := s.call(t, "summarize_review", object{"reviewId": id}, false)
+			if summary["findings"] != v["findings"] || summary["indeterminateObservations"] != v["unresolvedObservations"] || summary["deploymentDecision"] != nil {
+				t.Fatal("review summary changed evidence")
+			}
+			if tool == "evaluate_plan" && (summary["mappedFindings"] != float64(0) || summary["partialFindings"] != float64(0) || summary["unmappedFindings"] != v["findings"]) {
+				t.Fatal("invented coverage")
+			}
 			var findings []object
 			unresolved := 0
 			for offset := 0; ; {
@@ -384,7 +399,7 @@ func TestStdio(t *testing.T) {
 		}
 	})
 	t.Run("pins", func(t *testing.T) {
-		for _, field := range []string{"binary", "context", "policy", "export"} {
+		for _, field := range []string{"binary", "context", "policy", "export", "sourceMap"} {
 			var bad gate.Config
 			raw, e := json.Marshal(c)
 			check(t, e)
@@ -398,6 +413,10 @@ func TestStdio(t *testing.T) {
 				p := bad.Profiles["iam"]
 				p.ContentDigest = sum([]byte("wrong"))
 				bad.Profiles["iam"] = p
+			case "sourceMap":
+				in := bad.Inputs["passing"]
+				in.SourceMap = &gate.SourceEnrollment{Manifest: gate.Pin{Path: "map.json", Digest: sum([]byte("map"))}, Files: []gate.Pin{{Path: "main.tf", Digest: sum([]byte("source"))}}}
+				bad.Inputs["passing"] = in
 			case "export":
 				bad.ExportRoot = lab + "/world-readable"
 				check(t, os.Mkdir(bad.ExportRoot, 0700))
@@ -427,6 +446,9 @@ func TestStdio(t *testing.T) {
 		s.call(t, "evaluate_plan", object{"input": "passing", "profile": "uat", "url": "https://hidden.invalid"}, true)
 		s.call(t, "evaluate_iam", object{"input": "identity", "profile": "iam", "kind": "trust"}, true)
 		s.call(t, "describe_rule", object{"profile": "common", "rule": "iam.pass-role"}, true)
+		s.call(t, "review_input", object{"input": "../private.json"}, true)
+		s.call(t, "review_input", object{"input": "review", "path": "../private.json"}, true)
+		s.call(t, "summarize_review", object{"reviewId": strings.Repeat("X", 26)}, true)
 		s.call(t, "explain_findings", object{"reviewId": strings.Repeat("X", 26)}, true)
 		s.call(t, "export_sarif", object{"reviewId": "none", "path": "../output"}, true)
 	})

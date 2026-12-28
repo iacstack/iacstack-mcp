@@ -51,10 +51,11 @@ type Config struct {
 	Inputs       map[string]Input   `json:"inputs"`
 }
 type Input struct {
-	Path            string   `json:"path"`
-	Kind            string   `json:"kind"`
-	Profiles        []string `json:"profiles"`
-	PublicAddresses []string `json:"publicAddresses,omitempty"`
+	Path            string            `json:"path"`
+	Kind            string            `json:"kind"`
+	Profiles        []string          `json:"profiles"`
+	PublicAddresses []string          `json:"publicAddresses,omitempty"`
+	SourceMap       *SourceEnrollment `json:"sourceMap,omitempty"`
 }
 type Pin struct {
 	Path   string `json:"path"`
@@ -168,6 +169,9 @@ func (c Config) validate() error {
 	}
 	for id, in := range c.Inputs {
 		if !alias.MatchString(id) || !relative(in.Path) || !strings.HasSuffix(in.Path, ".json") || !slices.Contains([]string{"plan", "identity", "resource", "trust"}, in.Kind) || len(in.Profiles) == 0 || len(in.PublicAddresses) > 128 {
+			return invalid
+		}
+		if in.SourceMap != nil && (in.Kind != "plan" || !in.SourceMap.valid()) {
 			return invalid
 		}
 		for _, n := range in.Profiles {

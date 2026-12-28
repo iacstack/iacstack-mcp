@@ -31,6 +31,14 @@ sha256sum "$lab/source/examples/deployment/deploy.rego" "$lab/source/examples/de
 
 Prefix each raw hex SHA-256 with `sha256:` when writing the local pin. The server verifies the Gate schema 1 content digest over the original YAML bytes and sorted relative source names and digests, including support files. It stages exactly the reviewed bytes, then checks the returned digests again. Restart after a planned policy or profile change. There is no policy fetch, registry discovery or hot reload.
 
+## Source provenance boundary
+
+The two currently pinned contracts do **not** support source maps. The service advertises `sourceMapSupported: false`, refuses a nonempty `inputs.<id>.sourceMap` enrollment with these contracts, and does not pass source flags. The following shape is reserved for a future exact, separately qualified Gate release; it is not an installation recipe for v1.2.1.
+
+The optional per-plan configuration is `sourceMap: {manifest: {path, digest}, files: [{path, digest}, …]}`. All paths are independently approved by the operator under the existing protected `inputRoot`; file names are normalized repo-relative `.tf` names and considered acceptable for disclosure with line numbers. The manifest must bind the exact plan byte digest and each source file byte digest. The server refuses unlisted paths, path traversal, symlinks, duplicates, digest mismatches and line numbers outside the snapshot. It stages only bounded bytes read from explicitly enrolled files and the pinned metadata into a private workspace. Limits: 256 KiB manifest, 512 entries, 64 files, 1 MiB per source and 8 MiB aggregate. Caller-driven paths, dynamic source discovery, network requests and raw source output remain forbidden.
+
+Report and local SARIF projection validate the map digest and each exact address/attribute location against that snapshot. Only the reviewed status/kind/reason vocabulary is projected. Partial resource-only matches do not get a location; unknown evidence never gains a clickable location. Mapped metadata is an operator assertion after byte verification, not Terraform's proof that an expression caused a planned value. Original code, values, raw addresses, arbitrary messages and absolute paths are not exposed. IAM JSON mapping remains unchanged. A future contract must be explicitly pinned and qualified before the feature can be enabled.
+
 ## Bounds and failures
 
 - A stdio frame is limited to 64 KiB. The profile limit is 64 KiB, with at most 16 profiles and 128 enrolled inputs. The input limit is 8 MiB per evaluation. Source limits are 256 KiB per YAML config, 1 MiB per module, 4 MiB total per selected bundle and 1 MiB per additional pinned file. The executable limit is 128 MiB.

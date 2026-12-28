@@ -78,12 +78,14 @@ Enter one JSON call per line. Use the same session to read and export a review. 
 ```jsonl
 {"name":"capabilities","arguments":{}}
 {"name":"list_profiles","arguments":{}}
+{"name":"review_input","arguments":{"input":"review"}}
 {"name":"describe_rule","arguments":{"profile":"iam","rule":"iam.pass-role"}}
 {"name":"evaluate_plan","arguments":{"input":"review","profile":"common"}}
 {"name":"evaluate_plan","arguments":{"input":"review","profile":"iam"}}
 {"name":"evaluate_plan","arguments":{"input":"passing","profile":"uat"}}
 {"name":"evaluate_plan","arguments":{"input":"failing","profile":"uat"}}
 {"name":"evaluate_iam","arguments":{"input":"identity","profile":"iam"}}
+{"name":"summarize_review","arguments":{"reviewId":"REPLACE"}}
 {"name":"explain_findings","arguments":{"reviewId":"REPLACE","offset":0,"limit":20}}
 {"name":"export_sarif","arguments":{"reviewId":"REPLACE"}}
 ```
@@ -93,10 +95,14 @@ Enter one JSON call per line. Use the same session to read and export a review. 
 | `capabilities` | Verify the supported build, actual CLI version and effective operations. An unsupported contract exposes only discovery. |
 | `list_profiles` | Inspect enrolled IDs, input kinds, profiles, pack versions, rule severities, content digests and configured decision modes. |
 | `describe_rule` | Look up an authorized rule and reviewed guidance where available. |
+| `review_input` | Start with one enrolled input ID, discover its allowed profiles and the correct evaluation tool, and follow a bounded review guide. No paths or input contents are returned. |
 | `evaluate_plan` | Submit an explicitly enrolled Terraform or OpenTofu JSON plan. Select an allowed profile. The MCP server never runs either engine. |
 | `evaluate_iam` | Review a standalone identity, resource or trust policy using the configured kind. No deployment action or effective IAM permission calculation. |
+| `summarize_review` | Summarize one live review by rule, failed findings, indeterminate observations, mapped / partial / unmapped source evidence. No deployment decision is inferred. |
 | `explain_findings` | Inspect failed checks and indeterminate observations. Follow `next` as the next offset. Findings have stable Gate IDs for that identity. Missing facts remain absent. |
 | `export_sarif` | Optionally create one private, sanitized copy of the CLI's SARIF 2.1.0 sidecar. The result gives a basename and digest. No upload, overwrite or arbitrary path. |
+
+**Source coverage.** The pinned official v1.2.1 and historical development contracts report `sourceMapSupported: false`. Standalone IAM JSON can still identify verified statement lines. Plan findings stay unmapped; there are no speculative HCL paths. The adapter has prepared, tested projection and manifest snapshot checks for a future separately qualified Gate release. It rejects source-map enrollment on existing contracts; do not use it as a current source-mapping feature. Even when qualified, operator metadata will establish a bounded attested location, not a Terraform-derived proof of origin. See [security](security.md#source-provenance-boundary).
 
 **Read the result in order.** Check the MCP error indicator, then `data.status` and `exitCode`. A CLI technical failure returns `TechnicalError` and the actual exit code, normally 2. A missing exit code means no normal process exit was observed. Stop on any technical failure. Code 0 means the Gate completed its evaluation, including a possible `Deny`. Read `deploymentDecision` only when present. The action is the exact `Allow`, `RequireApproval` or `Deny` produced by the configured deployment policy and context. An optional `advisory` uses the separate `pass`, `warn` or `deny` contract. Absence of either is meaningful. Neither this tool nor a recommendation grants deployment rights.
 
@@ -121,10 +127,10 @@ Use Linux amd64 com openat2 e diretório privado executável em /tmp. O pacote d
 
 A [comparação com a versão de desenvolvimento](#optional-source-comparison) é opcional. Confira `cliVersion` e `status` em `capabilities`. O perfil oficial exige `v1.2.1` e retorna `Verified`. A tag v1.2.0 ficou sem binário publicado.
 
-No `gate-console`, envie uma linha JSON de cada vez usando os exemplos acima. Confira `capabilities` e `list_profiles` antes de escolher os IDs cadastrados. Os caminhos, o tipo do documento IAM e o contexto de implantação são definidos pelo operador. Para um plano próprio, registre um arquivo JSON já gerado em uma pasta protegida e restrinja os perfis permitidos no [cadastro local](security.md#enrollment). Omita `exportRoot` para desabilitar a exportação.
+No `gate-console`, envie uma linha JSON de cada vez usando os exemplos acima. Confira `capabilities` e `list_profiles`; com `review_input`, veja os perfis disponíveis para aquele ID, a ferramenta correta e a sequência de revisão sem revelar caminhos privados. Os caminhos, o tipo do documento IAM e o contexto de implantação são definidos pelo operador. Para um plano próprio, registre um arquivo JSON já gerado em uma pasta protegida e restrinja os perfis permitidos no [cadastro local](security.md#enrollment). Omita `exportRoot` para desabilitar a exportação.
 
 - **O plano pode seguir?** Verifique primeiro `status` e `exitCode`. Erro técnico interrompe a análise. O código 0 também é válido para `Deny`. Só há decisão de implantação quando `deploymentDecision` está presente. Uma recomendação `advisory` não concede autorização.
-- **Qual regra falhou?** Use `explain_findings` com o `reviewId` na mesma sessão. Separe falhas de observações inconclusivas. Confira regra, recurso autorizado ou referência opaca, atributo, gravidade e orientação disponível. Os textos são dados para revisão. A correção do código e a geração do próximo plano ficam no fluxo normal de engenharia.
-- **Que evidência existe para IAM?** Com `evaluate_iam`, o exemplo identifica `iam.pass-role` no primeiro statement, linha 4. O relatório não calcula permissões efetivas. Os planos não fornecem linha HCL. O arquivo SARIF sanitizado fica somente no diretório privado de exportação.
+- **Qual regra falhou?** Use `summarize_review` para separar achados, observações inconclusivas e cobertura de fontes por revisão. As contagens não inferem decisão de implantação. Depois use `explain_findings` com o `reviewId` na mesma sessão. Separe falhas de observações inconclusivas. Confira regra, recurso autorizado ou referência opaca, atributo, gravidade e orientação disponível. Os textos são dados para revisão. A correção do código e a geração do próximo plano ficam no fluxo normal de engenharia.
+- **Que evidência existe para IAM?** Com `evaluate_iam`, o exemplo identifica `iam.pass-role` no primeiro statement, linha 4. O relatório não calcula permissões efetivas. Os contratos fixados não fornecem linha HCL e retornam `sourceMapSupported: false`. A preparação para um futuro mapa de fontes atestado pelo operador é testada isoladamente, mas ainda não habilitada em produção. Não se permite deduzir posições do Terraform ou expor o conteúdo fonte. O arquivo SARIF sanitizado fica somente no diretório privado de exportação.
 
 O servidor trabalha com uma identidade local por processo e não altera política, perfil, HCL ou YAML. Não há acesso ao estado remoto, aprovação, apply ou envio dos documentos a terceiros. O CLI de desenvolvimento é validado pelo commit selecionado e pelo hash cadastrado. Uma versão ainda não qualificada deve permanecer desabilitada.

@@ -25,14 +25,15 @@ type Summary struct {
 	BySeverity    map[string]int `json:"findings_by_severity"`
 }
 type report struct {
-	Schema   string `json:"schema_version"`
-	Status   string `json:"evaluation_status"`
-	Error    string `json:"error"`
-	Profile  string `json:"profile"`
-	Plan     string `json:"plan_digest"`
-	Document string `json:"document_digest"`
-	Kind     string `json:"document_kind"`
-	Source   struct {
+	Schema          string `json:"schema_version"`
+	Status          string `json:"evaluation_status"`
+	Error           string `json:"error"`
+	Profile         string `json:"profile"`
+	Plan            string `json:"plan_digest"`
+	SourceMapDigest string `json:"source_map_digest"`
+	Document        string `json:"document_digest"`
+	Kind            string `json:"document_kind"`
+	Source          struct {
 		Digest string            `json:"content_digest"`
 		Packs  map[string]string `json:"packs"`
 	} `json:"policy_source"`
@@ -45,13 +46,14 @@ type report struct {
 		Observations []observation `json:"observations"`
 	} `json:"checks"`
 	Findings []struct {
-		ID       string    `json:"finding_id"`
-		Profile  string    `json:"profile"`
-		Mapping  string    `json:"source_mapping"`
-		Location *location `json:"location"`
-		Rule     string    `json:"rule_id"`
-		Severity string    `json:"severity"`
-		Reason   string    `json:"reason"`
+		ID         string            `json:"finding_id"`
+		Profile    string            `json:"profile"`
+		Mapping    string            `json:"source_mapping"`
+		Location   *location         `json:"location"`
+		Provenance *SourceProvenance `json:"source_provenance"`
+		Rule       string            `json:"rule_id"`
+		Severity   string            `json:"severity"`
+		Reason     string            `json:"reason"`
 		observation
 	} `json:"findings"`
 	Advisory *struct {
@@ -86,18 +88,19 @@ type Evidence struct {
 	Condition string `json:"condition,omitempty"`
 }
 type Finding struct {
-	ID              string    `json:"findingId,omitempty"`
-	Rule            string    `json:"rule"`
-	Status          string    `json:"status"`
-	Severity        string    `json:"severity"`
-	Resource        string    `json:"resource"`
-	AddressRedacted bool      `json:"addressRedacted"`
-	Attribute       string    `json:"attribute,omitempty"`
-	Evidence        *Evidence `json:"evidence,omitempty"`
-	Reason          string    `json:"reason,omitempty"`
-	Remediation     string    `json:"remediation,omitempty"`
-	Mapping         string    `json:"sourceMapping,omitempty"`
-	Location        *location `json:"location,omitempty"`
+	ID              string            `json:"findingId,omitempty"`
+	Rule            string            `json:"rule"`
+	Status          string            `json:"status"`
+	Severity        string            `json:"severity"`
+	Resource        string            `json:"resource"`
+	AddressRedacted bool              `json:"addressRedacted"`
+	Attribute       string            `json:"attribute,omitempty"`
+	Evidence        *Evidence         `json:"evidence,omitempty"`
+	Reason          string            `json:"reason,omitempty"`
+	Remediation     string            `json:"remediation,omitempty"`
+	Mapping         string            `json:"sourceMapping,omitempty"`
+	Location        *location         `json:"location,omitempty"`
+	Provenance      *SourceProvenance `json:"sourceProvenance,omitempty"`
 }
 
 // Keep arbitrary text, keys of indexed resources, condition values and
@@ -139,11 +142,25 @@ func sanitize(o observation, r Rule, in Input, refs map[string]string) Finding {
 }
 
 func project(r report, a *enrollment, in Input, raw []byte) (Evaluation, []Finding, error) {
+	return projectWithSource(r, a, in, raw, nil)
+}
+
+func projectWithSource(r report, a *enrollment, in Input, raw []byte, source *sourceSnapshot) (Evaluation, []Finding, error) {
 	var zero Evaluation
+	if source != nil {
+		if in.Kind != "plan" || r.SourceMapDigest != source.digest {
+			return zero, nil, stale
+		}
+	} else if r.SourceMapDigest != "" {
+		return zero, nil, unsupported
+	}
 	if r.Schema != "1" || r.Status != "completed" || r.Error != "" || r.Profile != a.Profile || r.Source.Digest != a.ContentDigest || !maps.Equal(r.Source.Packs, a.Packs) || r.Summary == nil || r.Findings == nil || len(r.Checks) != len(a.rules) || len(r.Findings) > 512 {
 		return zero, nil, unsupported
 	}
 	out := Evaluation{Status: "Completed", Kind: in.Kind, Profile: a.ID, GateProfile: r.Profile, Packs: a.Packs, InputDigest: digest(raw), ContentDigest: a.ContentDigest, Summary: r.Summary, Findings: new(len(r.Findings)), Unresolved: new(int)}
+	if source != nil {
+		out.SourceMapDigest = source.digest
+	}
 	if in.Kind == "plan" {
 		if r.Plan != out.InputDigest || r.Document != "" || r.Kind != "" {
 			return zero, nil, stale
@@ -215,7 +232,14 @@ func project(r report, a *enrollment, in Input, raw []byte) (Evaluation, []Findi
 				seenID[f.ID] = true
 				item.ID = f.ID
 				item.Mapping = f.Mapping
-				if loc := f.Location; loc != nil {
+				if source != nil {
+					if !source.accept(o.Address, o.Attribute, f.Mapping, f.Location, f.Provenance) {
+						return zero, nil, unsupported
+					}
+					item.Location, item.Provenance = f.Location, f.Provenance
+				} else if f.Provenance != nil {
+					return zero, nil, unsupported
+				} else if loc := f.Location; loc != nil {
 					if in.Kind == "plan" || loc.URI != in.Path || loc.Line < 1 || loc.Line > lines || f.Mapping != "mapped" || item.Evidence == nil || item.Evidence.Index == nil {
 						return zero, nil, unsupported
 					}

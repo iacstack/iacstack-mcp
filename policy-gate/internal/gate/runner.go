@@ -18,14 +18,15 @@ import (
 )
 
 type Capabilities struct {
-	Version  string `json:"serverVersion"`
-	Contract string `json:"supportedContract,omitempty"`
-	Status   string `json:"status"`
-	CLI      string `json:"cliVersion,omitempty"`
-	Plan     bool   `json:"evaluatePlan"`
-	IAM      bool   `json:"evaluateIAM"`
-	SARIF    bool   `json:"exportSARIF"`
-	MaxInput int    `json:"maxInputBytes"`
+	Version   string `json:"serverVersion"`
+	Contract  string `json:"supportedContract,omitempty"`
+	Status    string `json:"status"`
+	CLI       string `json:"cliVersion,omitempty"`
+	Plan      bool   `json:"evaluatePlan"`
+	IAM       bool   `json:"evaluateIAM"`
+	SARIF     bool   `json:"exportSARIF"`
+	MaxInput  int    `json:"maxInputBytes"`
+	SourceMap bool   `json:"sourceMapSupported"`
 }
 type Service struct {
 	cfg      Config
@@ -111,7 +112,13 @@ func (s *Service) initialize(ctx context.Context) error {
 		}
 		s.profiles[id] = a
 	}
+	// Source-map flags are intentionally not enabled for either existing pinned
+	// contract, even if an executable unexpectedly prints new options in help.
+	// Enable only when a separately qualified future exact contract is added.
 	for _, in := range s.cfg.Inputs {
+		if in.SourceMap != nil && !s.cap.SourceMap {
+			return unsupported
+		}
 		for _, id := range in.Profiles {
 			if in.Kind != "plan" && !s.profiles[id].IAMOnly {
 				return invalid
@@ -177,26 +184,27 @@ type EvaluationInput struct {
 	Profile string `json:"profile" jsonschema:"Authorized local profile ID."`
 }
 type Evaluation struct {
-	Status         string            `json:"status"`
-	ExitCode       *int              `json:"exitCode,omitempty"`
-	Error          string            `json:"error,omitempty"`
-	ReviewID       string            `json:"reviewId,omitempty"`
-	Kind           string            `json:"kind,omitempty"`
-	Profile        string            `json:"profile,omitempty"`
-	GateProfile    string            `json:"gateProfile,omitempty"`
-	Packs          map[string]string `json:"packs,omitempty"`
-	InputDigest    string            `json:"inputDigest,omitempty"`
-	ContentDigest  string            `json:"contentDigest,omitempty"`
-	Advisory       string            `json:"advisory,omitempty"`
-	AdvisoryDigest string            `json:"advisoryPolicyDigest,omitempty"`
-	Decision       string            `json:"deploymentDecision,omitempty"`
-	DecisionReason string            `json:"deploymentReason,omitempty"`
-	PolicyDigest   string            `json:"deploymentPolicyDigest,omitempty"`
-	ContextDigest  string            `json:"deploymentContextDigest,omitempty"`
-	Summary        *Summary          `json:"summary,omitempty"`
-	Findings       *int              `json:"findings,omitempty"`
-	Unresolved     *int              `json:"unresolvedObservations,omitempty"`
-	Export         bool              `json:"sarifAvailable"`
+	Status          string            `json:"status"`
+	ExitCode        *int              `json:"exitCode,omitempty"`
+	Error           string            `json:"error,omitempty"`
+	ReviewID        string            `json:"reviewId,omitempty"`
+	Kind            string            `json:"kind,omitempty"`
+	Profile         string            `json:"profile,omitempty"`
+	GateProfile     string            `json:"gateProfile,omitempty"`
+	Packs           map[string]string `json:"packs,omitempty"`
+	InputDigest     string            `json:"inputDigest,omitempty"`
+	ContentDigest   string            `json:"contentDigest,omitempty"`
+	SourceMapDigest string            `json:"sourceMapDigest,omitempty"`
+	Advisory        string            `json:"advisory,omitempty"`
+	AdvisoryDigest  string            `json:"advisoryPolicyDigest,omitempty"`
+	Decision        string            `json:"deploymentDecision,omitempty"`
+	DecisionReason  string            `json:"deploymentReason,omitempty"`
+	PolicyDigest    string            `json:"deploymentPolicyDigest,omitempty"`
+	ContextDigest   string            `json:"deploymentContextDigest,omitempty"`
+	Summary         *Summary          `json:"summary,omitempty"`
+	Findings        *int              `json:"findings,omitempty"`
+	Unresolved      *int              `json:"unresolvedObservations,omitempty"`
+	Export          bool              `json:"sarifAvailable"`
 }
 
 func technical(code int, reason string) Evaluation {
@@ -255,6 +263,21 @@ func (s *Service) evaluate(ctx context.Context, q EvaluationInput, iam bool) (Ev
 	if a.Deployment {
 		args = append(args, "--deploy-policy", "../bundle/deploy.policy", "--deploy-context", "../bundle/context.json")
 	}
+	var source *sourceSnapshot
+	if in.SourceMap != nil {
+		if !s.cap.SourceMap {
+			return Evaluation{}, unsupported
+		}
+		source, e = prepareSource(s.cfg.InputRoot, *in.SourceMap, raw)
+		if e != nil {
+			return Evaluation{}, e
+		}
+		// Pass immutable private snapshots, never the original enrollment path.
+		if e := source.stage(dir); e != nil {
+			return Evaluation{}, e
+		}
+		args = append(args, "--source-map", filepath.Join(dir, "source-map.json"), "--source-root", filepath.Join(dir, "source"))
+	}
 	artifact := filepath.Join(dir, "gate.sarif")
 	if s.cap.SARIF {
 		args = append(args, "--sarif", artifact)
@@ -270,7 +293,7 @@ func (s *Service) evaluate(ctx context.Context, q EvaluationInput, iam bool) (Ev
 	if json.Unmarshal(out, &rep) != nil {
 		return technical(exit, "InvalidReport"), nil
 	}
-	result, items, e := project(rep, a, in, raw)
+	result, items, e := projectWithSource(rep, a, in, raw, source)
 	if e != nil {
 		return technical(exit, "IncompatibleReport"), nil
 	}

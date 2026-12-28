@@ -2,6 +2,12 @@
 
 The Gate and Stack projects remain independent. These proposals document possible public API improvements. No change to another product is included here.
 
+## Adoption and source-provenance integration
+
+The candidate adds two local read-only entry points, `review_input` and `summarize_review`. The operator still owns file enrollment and policy selection. Guide output discloses only accepted aliases and reviewed catalog data, while summary counts distinguish failed and indeterminate observations and mapped, partial and unmapped findings.
+
+Strict source-map snapshot and projection checks are prepared for a future exact Gate contract: plan and metadata digests, explicit source file enrollment, bounded private staging, verified location and SARIF consistency. Existing pinned Gate v1.2.1 and historical development contracts cannot enable the optional feature. Qualify the released or exactly pinned future CLI and its report/sidecar together before advertising source-map support. Do not claim Terraform-derived origin or publish unverified location information. No additional pack, configuration policy automation or cloud operations are included.
+
 ## Attested capabilities and profile discovery
 
 **Problem and evidence.** The [pinned command](https://github.com/iacstack/iac-policy-gate/blob/726ca866471a3e96a9ed761049dcb647236ac850/internal/gate/cli.go) has a usage summary and schema 1 reports. Source builds can report only `dev`. There is no machine-readable discovery command for features or a selected profile's rules without an evaluation. A valid CLI version alone cannot bind source contents.
