@@ -69,6 +69,10 @@ sha256sum "$LAB/"*.review
 bash e2e/recipe/observe.sh
 ```
 
+**Argo decision session.** The preview command above closes its tunnel on exit. The plugin retrieves the preview again when recording a decision. From the same directory, open a separate interactive `bash --noprofile --norc` inheriting the exported lab variables. Run `source e2e/recipe/preview-argo.sh` there to keep the authenticated tunnel and short-lived reviewer token in that shell. Recheck the preview, ID and expiry. Only the authorized person enters the individual CLI decision in that session. Exit the shell immediately afterwards. For Tekton use the official CLI in the original isolated context. If review expires or delivery is uncertain, inspect the existing request and decision first.
+
+**Sessão de decisão do Argo.** O comando de prévia acima fecha o túnel ao sair. O CLI busca a prévia novamente ao registrar a decisão. No mesmo diretório, abra um `bash --noprofile --norc` interativo separado, com as variáveis exportadas do laboratório. Execute `source e2e/recipe/preview-argo.sh` nessa sessão para manter o túnel autenticado e o token temporário. Confira prévia, ID e validade. A pessoa autorizada registra a decisão individual no CLI nessa sessão e fecha o shell em seguida. No Tekton use o CLI no contexto isolado original. Em caso de expiração ou dúvida sobre a entrega, consulte primeiro o pedido e a decisão existentes.
+
 Repeat the last read after each decision. Compare the exact UID, request outcome, execution closure and native engine status. Waiting or a missing result is incomplete. Never read state or print raw logs. Record only sanitized outcomes. Recheck ownership before deleting the dedicated cluster and its three private image tags. Discard both private temporary directories after recording evidence. No global Docker cleanup.
 
 Repita a leitura após cada decisão. Compare UID, resultado, encerramento e estado no motor. Espera e ausência de resultado não provam sucesso. Registre só evidência sanitizada. Confira a propriedade antes de apagar o cluster e as três tags locais. Descarte as duas pastas privadas depois de salvar a evidência.

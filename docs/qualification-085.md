@@ -88,7 +88,20 @@ Tekton YAML      aaaf71fa5015a0d5f64d99fb1b4e80f657eb30f8dd6a91c42b533bc47885f36
 
 - **PASS** — first use without kubeconfig, SDK discovery, guides, both manual recipes, enrolled workflow validation and CLI comparison. Offline parity covers six combinations with non-runnable test pins. Missing or mismatched enrollment and undeclared policy tooling were refused.
 - **PASS** — a separate Kind lab ran the installed SDK console with node-local image digests. Argo/Terraform 1.17.2 and Tekton/OpenTofu 1.13.11 each matched all three CLI files byte for byte. Each MCP intent matched the CLI example spec under a distinct lab name. The operator registered the two definitions and submitted one named OnDemand request per engine through the public CLI. The read-only MCP verified both request and stack UIDs. The official plugin retrieved both matching review digests with one local create, no changes or deletes.
-- **BLOCKED pending human review** — both executions reported `Waiting`, `Pending`, `Active`, `terminalObserved=false`. No terminal success or cleanup is claimed here.
+- **Expired as expected** — both first requests initially reported `Waiting`, `Pending`, `Active`, `terminalObserved=false`. Both closed `Blocked` / `Expired` / `Confirmed` without a decision or claim. No authorization was carried forward.
+
+### Human-reviewed local execution · 2026-12-28 UTC
+
+Installed [04f277f](https://github.com/iacstack/iacstack-mcp/commit/04f277fc65a8d7943be35230460774a5b50e9938) from a local archive (SHA-256 `c9dee4031c1bc0d96eaad8482761b6832cface374471c21faa022a643a4760eb`). The three binary hashes above also matched [package CI](https://github.com/iacstack/iacstack-mcp/actions/runs/52169868155). The installed console regenerated both recipes and intents. All references matched the registered definitions, including Tekton's normalized two-hour timeout. The operator submitted two new named requests after confirmed expiry. Each preview covered one [local terraform_data resource](https://github.com/iacstack/iac-stack-controller/blob/e7b043f9cbbd92a2d88d1b25901447b2cc907b78/examples/orchestration/v1/workflow/module/main.tf) with zero changes or deletes.
+
+The maintainer approved both specific new plan IDs. The lab operator rechecked the IDs, request and workflow UIDs, preview SHA-256, intent and expiry before recording each decision through the official plugin outside MCP. An initial Argo invocation without the active TLS tunnel failed before creating any record. Rechecking absence of a decision and then using the authenticated tunnel resolved it. Each engine recorded one approval and one matching technical claim. The installed read-only MCP and CLI agreed on the result.
+
+| Engine and tool | Sequence / attempt | Decision UTC | Native apply UTC | Controller end UTC | Result |
+| --- | --- | --- | --- | --- | --- |
+| Argo / Terraform 1.17.2 | 2 / 0 | 00:58:58 | 00:59:28, Pod succeeded | 00:59:30 | PASS |
+| Tekton / OpenTofu 1.13.11 | 2 / 0 | 00:58:41 | 00:58:50, TaskRun succeeded, exit 0 | 00:58:51 | PASS |
+
+**2 passed, 0 failed, 0 skipped** in the reviewed round. Both native executions succeeded. Both requests returned `Succeeded` / `Verified`, `closure=Confirmed` and `terminalObserved=true`. Verified removal of the dedicated Kind cluster, node and three lab image tags. Only public examples and sanitized evidence were inspected. No external infrastructure, state inspection or image publication.
 
 ## Remaining qualification limits
 
@@ -96,4 +109,4 @@ Tekton YAML      aaaf71fa5015a0d5f64d99fb1b4e80f657eb30f8dd6a91c42b533bc47885f36
 - **Unverified combinations** — typed native overrides, elapsed drift windows, missing execution closure, scheduling, stale data and negative review binding have deterministic tests. They have no complete live cross-engine matrix here. Tekton check, Tekton retry and Continuous run overrides are outside the live evidence. Keep unqualified target grants off.
 - **Data and identity** — the MCP cannot attest a remote deployment or infer who won a coalesced slot update. Publication may be withheld after a generation change. No private project, unbounded history or automatic feedback handling.
 
-**PT-BR** — A matriz inicial registra a primeira revisão. O CLI prova o contrato offline e o dry-run verifica admissão. O ensaio com o pacote instalado usa receitas geradas e dados sintéticos em Kind. As duas chegaram à revisão humana pendente. As chaves de teste simulam a revisão de cada solicitação. A comprovação de execução não inclui infraestrutura real, nuvem ou publicação.
+**PT-BR** — Os testes iniciais de operações usam assinaturas de teste. No ensaio de adoção, os dois primeiros planos expiraram sem decisão. O mantenedor aprovou os dois novos IDs após revisar o escopo local. O operador registrou cada decisão no CLI oficial. Argo/Terraform e Tekton/OpenTofu concluíram a execução e a verificação em Kind. O MCP instalado acompanhou os pedidos em modo de leitura. A limpeza do cluster e das três imagens locais foi confirmada. Os resultados não demonstram provisionamento em nuvem.
