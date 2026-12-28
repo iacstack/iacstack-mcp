@@ -1,0 +1,237 @@
+name: Gate MCP packages
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Promote exact G2-approved Gate artifact; false restages only after expiry
+        type: boolean
+        default: false
+      reviewed_sha:
+        description: Exact reviewed main SHA
+        type: string
+        required: false
+      candidate_run:
+        description: Successful Gate candidate run ID
+        type: string
+        required: false
+      candidate_artifact_id:
+        description: Exact approved immutable artifact ID
+        type: string
+        required: false
+      approved_artifact_sha256:
+        description: Approved Actions artifact SHA-256 (hex only)
+        type: string
+        required: false
+      approved_checksums_sha256:
+        description: Approved SHA-256 of SHA256SUMS (hex only)
+        type: string
+        required: false
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.event_name != 'workflow_dispatch' || !inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: policy-gate/go.sum
+      - name: Check release scope without publishing
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s scripts -p 'test_gate_release_guard.py'
+          echo 'stage=false' >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$GITHUB_REPOSITORY" == iacstack/iacstack-mcp && "$GITHUB_REF" == refs/heads/main && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+            test -s policy-gate/release-upstream.json
+          fi
+          if [[ "$GITHUB_REPOSITORY" != iacstack/iacstack-mcp || "$GITHUB_REF" != refs/heads/main || ! -f policy-gate/release-upstream.json ]]; then
+            echo 'Development package only; official upstream provenance release not enrolled.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          api="repos/$GITHUB_REPOSITORY"
+          count=$(gh api "$api/git/matching-refs/tags/gate-v0.2.0" --jq length)
+          [[ "$count" =~ ^[0-9]+$ ]]
+          if [[ "$count" != 0 ]]; then
+            [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]
+            exit 0
+          fi
+          upstream=$(python3 -B scripts/gate_release_guard.py manifest policy-gate/release-upstream.json)
+          tag=$(jq -er .tag <<<"$upstream")
+          gh api "repos/iacstack/iac-policy-gate/releases/tags/$tag" > "$RUNNER_TEMP/upstream-release.json"
+          gh api "repos/iacstack/iac-policy-gate/commits/$tag" > "$RUNNER_TEMP/upstream-commit.json"
+          python3 -B scripts/gate_release_guard.py upstream policy-gate/release-upstream.json "$RUNNER_TEMP/upstream-release.json" "$RUNNER_TEMP/upstream-commit.json"
+          [[ "$(gh api "$api/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "$api/releases/latest" --jq .tag_name)" == v0.2.0 ]]
+          echo 'stage=true' >> "$GITHUB_OUTPUT"
+      - name: Prepare local provider-free plan generators and schema validator
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          python3 -m venv schema
+          schema/bin/pip install --disable-pip-version-check jsonschema==4.25.1
+          curl -fsSL --retry 3 https://releases.hashicorp.com/terraform/1.17.2/terraform_1.17.2_linux_amd64.zip -o tf.zip
+          curl -fsSL --retry 3 https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_amd64.zip -o tofu.zip
+          echo "e6f16b2f0b137ee5729caa8c4e79a3bae4ee261acd198a1fcfa8584a6296605b  tf.zip" | sha256sum -c -
+          echo "fd5382d25a14f19fd03c6190407bd1e940492b81cbf72c00a6d0743a0eba7068  tofu.zip" | sha256sum -c -
+          unzip -q tf.zip terraform
+          unzip -q tofu.zip tofu
+          echo "$RUNNER_TEMP/schema/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build and qualify exactly one installed Gate archive
+        env:
+          STAGE: ${{ steps.scope.outputs.stage }}
+        run: |
+          set -euo pipefail
+          if [[ "$STAGE" == true ]]; then
+            channel=gate-release
+            mode=official-source-map
+            bash scripts/package.sh "$RUNNER_TEMP/dist" --release-gate
+          else
+            channel=local-development
+            mode=official
+            bash scripts/package.sh "$RUNNER_TEMP/dist" --local-component policy-gate
+          fi
+          tree=$(git rev-parse "$GITHUB_SHA^{tree}")
+          package=$(python3 -B scripts/inspect_gate_package.py "$RUNNER_TEMP/dist" "$RUNNER_TEMP/extract" "$GITHUB_SHA" "$tree" "$channel")
+          export GATE_PACKAGE_SERVER="$package/bin/iac-policy-gate-mcp"
+          export GATE_PACKAGE_CONSOLE="$package/bin/gate-console"
+          export GATE_EXPECTED_SERVER_VERSION=0.2.0
+          # Test packaged bytes, not a recompiled MCP. The public stage requires
+          # the actual upstream released CLI, Verified status and source maps.
+          (cd policy-gate && bash e2e/run.sh "$mode")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: bundle
+        if: steps.scope.outputs.stage == 'true'
+        with:
+          name: gate-mcp-linux-amd64-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report immutable Gate artifact identity for human G2
+        if: steps.bundle.outcome == 'success'
+        env:
+          ARTIFACT_ID: ${{ steps.bundle.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.bundle.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ && "$ARTIFACT_DIGEST" =~ ^(sha256:)?[a-f0-9]{64}$ ]]
+          {
+            printf 'Reviewed SHA: `%s`\n\nCandidate run: `%s`\n\nImmutable artifact ID: `%s`\n\nActions artifact SHA-256: `%s`\n\nSHA256SUMS SHA-256: `%s`\n\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$(sha256sum "$RUNNER_TEMP/dist/SHA256SUMS" | cut -d' ' -f1)"
+            cat "$RUNNER_TEMP/dist/SHA256SUMS"
+          } >> "$GITHUB_STEP_SUMMARY"
+  publish:
+    if: github.repository == 'iacstack/iacstack-mcp' && github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: mcp-public-release
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the approved immutable Gate candidate before downloading
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          CANDIDATE_ARTIFACT: ${{ inputs.candidate_artifact_id }}
+          APPROVED_ARTIFACT: ${{ inputs.approved_artifact_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ && "$CANDIDATE_ARTIFACT" =~ ^[0-9]+$ && "$APPROVED_ARTIFACT" =~ ^[a-f0-9]{64}$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          [[ "$(gh api "$api/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh api "$api/actions/runs/$CANDIDATE_RUN" > "$RUNNER_TEMP/run.json"
+          gh api "$api/actions/artifacts/$CANDIDATE_ARTIFACT" > "$RUNNER_TEMP/artifact.json"
+          python3 -B scripts/gate_release_guard.py candidate "$GITHUB_SHA" "$CANDIDATE_RUN" "$CANDIDATE_ARTIFACT" "$RUNNER_TEMP/run.json" "$RUNNER_TEMP/artifact.json"
+          [[ "$(jq -er .digest "$RUNNER_TEMP/artifact.json")" == "sha256:$APPROVED_ARTIFACT" ]]
+          echo "artifact_id=$CANDIDATE_ARTIFACT" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ steps.candidate.outputs.artifact_id }}
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+          path: dist
+          merge-multiple: true
+      - name: Require exact reviewed evidence and promote unchanged Gate bytes without replacing Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APPROVED_CHECKSUMS: ${{ inputs.approved_checksums_sha256 }}
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          [[ "$(bash scripts/version.sh print policy-gate)" == 0.2.0 && "$(bash scripts/version.sh print stack)" == 0.2.0 ]]
+          upstream=$(python3 -B scripts/gate_release_guard.py manifest policy-gate/release-upstream.json)
+          upstream_tag=$(jq -er .tag <<<"$upstream")
+          gh api "repos/iacstack/iac-policy-gate/releases/tags/$upstream_tag" > "$RUNNER_TEMP/upstream-release.json"
+          gh api "repos/iacstack/iac-policy-gate/commits/$upstream_tag" > "$RUNNER_TEMP/upstream-commit.json"
+          python3 -B scripts/gate_release_guard.py upstream policy-gate/release-upstream.json "$RUNNER_TEMP/upstream-release.json" "$RUNNER_TEMP/upstream-commit.json"
+          [[ "$(gh api "$api/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          for workflow in stack.yml policy-gate.yml release.yml gate-release.yml; do
+            runs=$(gh api "$api/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$GITHUB_SHA")
+            python3 -B scripts/release_guard.py push "$GITHUB_SHA" ".github/workflows/$workflow" <<<"$runs"
+          done
+          tag=gate-v0.2.0
+          [[ $(gh api "$api/git/matching-refs/tags/$tag" --jq length) == 0 ]]
+          [[ "$(gh api "$api/releases/latest" --jq .tag_name)" == v0.2.0 ]]
+          [[ "$APPROVED_CHECKSUMS" =~ ^[a-f0-9]{64}$ ]]
+          echo "$APPROVED_CHECKSUMS  dist/SHA256SUMS" | sha256sum --strict -c -
+          python3 -B scripts/gate_release_guard.py archives dist
+          tree=$(git rev-parse "$GITHUB_SHA^{tree}")
+          python3 -B scripts/inspect_gate_package.py dist "$RUNNER_TEMP/extract" "$GITHUB_SHA" "$tree" gate-release >/dev/null
+          gh api "$api/contents/policy-gate/RELEASE.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          test -s notes.md
+          assets=(SHA256SUMS iac-policy-gate-mcp_v0.2.0_linux_amd64.tar.gz)
+          drafts() {
+            gh api --paginate "$api/releases?per_page=100" | jq -sc --arg tag "$tag" '[.[][] | select(.tag_name==$tag)]'
+          }
+          existing=$(drafts)
+          if [[ $(jq length <<<"$existing") == 0 ]]; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "IaC Policy Gate MCP v0.2.0" --notes-file notes.md
+            existing=$(drafts)
+          fi
+          names=$(python3 -B scripts/gate_release_guard.py draft "$GITHUB_SHA" notes.md <<<"$existing")
+          for file in "${assets[@]}"; do
+            if grep -Fxq "$file" <<<"$names"; then
+              id=$(jq -er --arg file "$file" '.[0].assets[] | select(.name==$file) | .id' <<<"$existing")
+              gh api -H 'Accept: application/octet-stream' "$api/releases/assets/$id" > uploaded
+              cmp "dist/$file" uploaded
+            fi
+          done
+          for file in "${assets[@]}"; do
+            if ! grep -Fxq "$file" <<<"$names"; then
+              gh release upload "$tag" "dist/$file"
+            fi
+          done
+          existing=$(drafts)
+          python3 -B scripts/gate_release_guard.py draft "$GITHUB_SHA" notes.md <<<"$existing" > uploaded-names
+          [[ $(wc -l < uploaded-names) == "${#assets[@]}" ]]
+          for file in "${assets[@]}"; do
+            id=$(jq -er --arg file "$file" '.[0].assets[] | select(.name==$file) | .id' <<<"$existing")
+            gh api -H 'Accept: application/octet-stream' "$api/releases/assets/$id" > uploaded
+            cmp "dist/$file" uploaded
+          done
+          [[ "$(gh api "$api/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ $(gh api "$api/git/matching-refs/tags/$tag" --jq length) == 0 ]]
+          [[ "$(gh api "$api/releases/latest" --jq .tag_name)" == v0.2.0 ]]
+          gh release edit "$tag" --draft=false --latest=false
+          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "$api/releases/latest" --jq .tag_name)" == v0.2.0 ]]

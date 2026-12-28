@@ -13,7 +13,16 @@ if [[ $# == 3 && "$2" == --local-component && ( "$3" == stack || "$3" == policy-
 elif [[ $# == 2 && "$2" == --release-stack ]]; then
   modules=(stack)
   channel=stack-release
-  [[ $(bash scripts/version.sh print stack) == 0.2.0 && $(bash scripts/version.sh print policy-gate) == 0.1.0 ]]
+  # Stack 0.2.0 is immutable and already published. The ordinary package
+  # regression still builds only the Stack archive; Gate is independently versioned.
+  [[ $(bash scripts/version.sh print stack) == 0.2.0 && $(bash scripts/version.sh print policy-gate) == 0.2.0 ]]
+elif [[ $# == 2 && "$2" == --release-gate ]]; then
+  modules=(policy-gate)
+  channel=gate-release
+  [[ $(bash scripts/version.sh print stack) == 0.2.0 && $(bash scripts/version.sh print policy-gate) == 0.2.0 ]]
+  # Refuse release-channel bytes until the reviewed public upstream identity is
+  # present. The workflow also verifies the actual published CLI and installed MCP.
+  python3 -B scripts/gate_release_guard.py manifest policy-gate/release-upstream.json >/dev/null
 elif [[ $# == 1 ]]; then
   # Never label divergent binaries with the same repository release version.
   joint=$(bash scripts/version.sh print)
@@ -63,6 +72,9 @@ for module in "${modules[@]}"; do
     cp stack/VERSION "$stage/stack/"
     cp stack/e2e/recipe/Dockerfile "$stage/stack/Runner.Dockerfile"
     cp stack/e2e/plugin085.sh "$stage/stack/"
+  elif [[ "$channel" == gate-release ]]; then
+    cp policy-gate/RELEASE.md "$stage/"
+    cp policy-gate/{VERSION,release-upstream.json} "$stage/policy-gate/"
   else
     cp RELEASE.md "$stage/"
   fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Root VERSION stays authoritative for the joint release and Gate.
+# Root VERSION identifies the historical joint release; both components are independent.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $# -le 2 ]]
@@ -7,7 +7,8 @@ module_version() {
   local file version
   case "$1" in
     stack) file=stack/VERSION ;;
-    policy-gate|joint) file=VERSION ;;
+    policy-gate) file=policy-gate/VERSION ;;
+    joint) file=VERSION ;;
     *) return 2 ;;
   esac
   version=$(cat "$file") || return 1
