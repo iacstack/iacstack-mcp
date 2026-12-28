@@ -112,12 +112,12 @@ func TestGraphIsolation(t *testing.T) {
 			http.Error(w, "hidden-value", 403)
 		}
 	})
-	g, e := s.graph(t.Context(), GraphInput{Target{"ansible"}, 4})
+	g, e := s.graph(t.Context(), GraphInput{false, Target{"ansible"}, 4})
 	raw, _ := json.Marshal(g)
 	if e != nil || !g.Cycle || len(g.Nodes) != 3 || len(g.Edges) != 3 || len(g.Partial) != 2 || strings.Contains(string(raw), "hidden") {
 		t.Fatal(string(raw), e)
 	}
-	g, e = s.graph(t.Context(), GraphInput{Target{"ansible"}, 1})
+	g, e = s.graph(t.Context(), GraphInput{false, Target{"ansible"}, 1})
 	if e != nil || g.Cycle || len(g.Nodes) != 2 {
 		t.Fatal(g, e)
 	}

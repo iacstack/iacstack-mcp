@@ -1,6 +1,38 @@
 # Build and release controls
 
-Use a clean checkout on Linux amd64 with Git, Go 1.27.5, Bash, GNU coreutils, GNU tar, gzip, curl and Python 3.11+. The build uses only tracked files from HEAD. VERSION is authoritative; scripts/version.sh check validates generated constants in independently buildable modules. Change only for an approved release. The version constants are tested by both console smoke checks. Each archive has its own notices for linked package trees and the Go distribution. The Gate CLI and upstream policies stay separate.
+Use a clean checkout on Linux amd64 with Git, Go 1.27.5, Bash, GNU coreutils, GNU tar, gzip, curl and Python 3.11+. The build uses only tracked files from HEAD. Each archive has notices for linked package trees and the Go distribution. The Gate CLI and upstream policies stay separate.
+
+## Local Stack development
+
+Root VERSION remains the joint v0.1.0 and Gate version. Stack uses stack/VERSION. Run `bash scripts/version.sh generate stack` after an approved Stack version change and commit the generated constant before packaging. See [ADR 0009](../docs/adr/0009-local-component-versions.md).
+
+```sh
+bash scripts/version.sh check
+bash scripts/version.sh print stack
+bash scripts/version.sh print policy-gate
+python3 -B -m unittest discover -s scripts -p test_component_versions.py
+out=$(mktemp -d)
+bash scripts/package.sh "$out/stack" --local-component stack
+python3 -I scripts/smoke_stack_local.py "$out/stack"
+```
+
+Use Python 3.12+ for the local smoke (tar extraction filters). The local selector accepts one module per new directory. The Stack smoke reads capabilities using offline discovery. It provides no live Controller evidence. Keep these archives private and outside distribution.
+
+## Stack 0.2.0 release contract
+
+From a clean checkout run the same offline package checks as Actions. Local results only establish reproducibility. See [ADR 0010](../docs/adr/0010-stack-release.md) for the two allowed assets and [the release runbook](../docs/ci-cd.md) for main staging, installed checks, manual qualification and G2.
+
+```sh
+out=$(mktemp -d)
+bash stack/e2e/plugin085.sh "$out/plugin"
+bash scripts/package.sh "$out/dist" --release-stack
+python3 -B scripts/release_guard.py stack-archives "$out/dist" 0.2.0
+python3 -B scripts/smoke_stack_local.py "$out/dist" "$out/plugin/kubectl-iacstack" --release-stack
+```
+
+## Historical joint release contract
+
+Joint packaging requires identical versions. It remains blocked for differing versions.
 
 ```sh
 out=$(mktemp -d)

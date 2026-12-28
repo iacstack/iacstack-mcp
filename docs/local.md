@@ -1,5 +1,7 @@
 # Local Stack MCP integration
 
+This guide describes the released baseline. For the Stack 0.2.0 review candidate, see [offline authoring and the v0.8.5 profile · EN / PT-BR](adoption-085.md). The protected console and signer steps below also apply there.
+
 [Português](#uso-local-em-português) · [Security boundary](security.md) · [Qualification](qualification.md)
 
 ## English

@@ -100,3 +100,36 @@ class ReleaseGuardTests(unittest.TestCase):
             path.write_bytes(b"changed")
             with self.assertRaises(ValueError): m.archives(root,"0.1.0")
             with self.assertRaises(ValueError): m.archives(root,"0.2.0")
+    def test_stack_only_release(self):
+        name = "iacstack-mcp_v0.2.0_linux_amd64.tar.gz"
+        gate = "iac-policy-gate-mcp_v0.2.0_linux_amd64.tar.gz"
+        self.assertEqual(m.expected_archives("0.2.0", True), {name})
+        for v in ("0.1.0", "0.2.1", "latest"):
+            with self.assertRaises(ValueError):
+                m.expected_archives(v, True)
+        draft = dict(draft=True, prerelease=False, tag_name="v0.2.0", name="IaC Stack MCP v0.2.0",
+                     body="notes", target_commitish=SHA, assets=[dict(name=name,state="uploaded",id=2)])
+        self.assertEqual(m.draft_assets([draft], SHA, "0.2.0", "notes", True), [name])
+        for change in (dict(assets=[dict(name=gate,state="uploaded",id=3)]),
+                       dict(name="IaC Stack MCP and IaC Policy Gate MCP v0.2.0"),
+                       dict(target_commitish="b"*40), dict(draft=False), dict(body="changed")):
+            with self.assertRaises(ValueError):
+                m.draft_assets([{**draft, **change}], SHA, "0.2.0", "notes", True)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root/name).write_bytes(b"archive")
+            (root/"SHA256SUMS").write_text(hashlib.sha256(b"archive").hexdigest() + "  " + name + "\n")
+            m.archives(root, "0.2.0", True)
+            (root/gate).write_bytes(b"forbidden")
+            with self.assertRaises(ValueError):
+                m.archives(root, "0.2.0", True)
+            (root/gate).unlink()
+            (root/name).write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                m.archives(root, "0.2.0", True)
+        yml = (Path(__file__).resolve().parents[1]/".github/workflows/release.yml").read_text()
+        self.assertIn('stack-archives dist "$version"', yml)
+        self.assertIn('stack-draft "$GITHUB_SHA"', yml)
+        self.assertNotIn('iac-policy-gate-mcp_', yml)
+        self.assertIn('contents/stack/VERSION?', yml)
+        self.assertIn('contents/stack/RELEASE.md?', yml)

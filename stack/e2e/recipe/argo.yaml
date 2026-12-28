@@ -1,0 +1,12 @@
+server:
+  secure: true
+  authModes: [client]
+artifactRepository:
+  archiveLogs: false
+  s3:
+    bucket: iacstack-artifacts
+    endpoint: artifact-store.argo-workflows.svc.cluster.local:9000
+    insecure: true
+    region: us-east-1
+    accessKeySecret: {name: e2e-artifact-keys, key: access}
+    secretKeySecret: {name: e2e-artifact-keys, key: secret}

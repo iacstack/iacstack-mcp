@@ -1,15 +1,31 @@
 #!/usr/bin/env bash
-# VERSION is authoritative; generated constants keep modules independently buildable.
+# Root VERSION stays authoritative for the joint release and Gate.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(cat VERSION)
-[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+[[ $# -le 2 ]]
+module_version() {
+  local file version
+  case "$1" in
+    stack) file=stack/VERSION ;;
+    policy-gate|joint) file=VERSION ;;
+    *) return 2 ;;
+  esac
+  version=$(cat "$file") || return 1
+  [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+  printf '%s\n' "$version"
+}
 case "${1:-check}" in
-  print) printf '%s\n' "$version"; exit ;;
+  print) module_version "${2-joint}"; exit ;;
   check|generate) ;;
   *) exit 2 ;;
 esac
-for module in stack policy-gate; do
+modules=(stack policy-gate)
+if [[ $# == 2 ]]; then
+  [[ "$2" == stack || "$2" == policy-gate ]]
+  modules=("$2")
+fi
+for module in "${modules[@]}"; do
+  version=$(module_version "$module")
   package=stack
   [[ "$module" != policy-gate ]] || package=gate
   file="$module/internal/$package/version_generated.go"

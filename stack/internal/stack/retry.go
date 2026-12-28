@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Development wire contract only. A cluster serving v1alpha1 is not proof
+// A cluster serving v1alpha1 is not proof
 // of the installed controller revision. The operator pins the tested source.
 const retryContract = "39539fc45fab413bbf6b64b2ef5909c80e5d18f1"
 
@@ -17,7 +17,7 @@ const retryClosureContract = "e03f491759348a8197b8ed1e5402ab857369ef55"
 const retryJointContract = "af0d649836f501a9d2e931a20eec309da84dc689"
 
 func (s *Service) requiresClosure() bool {
-	return s.RetryContract == retryClosureContract || s.RetryContract == retryJointContract
+	return s.RetryContract == retryClosureContract || s.RetryContract == retryJointContract || s.ControllerVersion == release085 && s.RetryContract == revision085
 }
 
 func (s *Service) retryPinned() bool {

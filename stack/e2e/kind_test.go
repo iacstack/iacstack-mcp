@@ -126,6 +126,9 @@ func TestKind(t *testing.T) {
 	start := func(ns, user, clientName string, opt *stack.Operations) client {
 		t.Helper()
 		profile := stack.Config{Cluster: "kind-lab", Context: "lab", Namespace: ns, WorkflowNamespace: team, Logs: true, Artifacts: []string{"policy-report"}, Operations: opt}
+		if os.Getenv("STACK_MCP_085") == dir {
+			profile.ControllerVersion = "v0.8.5"
+		}
 		// A development pin alone must never unlock retry on the released API.
 		if os.Getenv("STACK_MCP_RETRY_KIND") == "" {
 			profile.RetryContract = candidate

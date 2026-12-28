@@ -59,24 +59,30 @@ const group = "iacstack.io"
 const contract = group + "/v1alpha1"
 
 var (
+	pipelines = schema.GroupVersionResource{Group: "tekton.dev", Version: "v1", Resource: "pipelineruns"}
+	tasks     = schema.GroupVersionResource{Group: "tekton.dev", Version: "v1", Resource: "taskruns"}
+	customs   = schema.GroupVersionResource{Group: "tekton.dev", Version: "v1beta1", Resource: "customruns"}
 	stacks    = schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "iacstacks"}
 	slots     = schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "iacstackreconcilerequests"}
 	runs      = schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "iacstackrunrequests"}
 	workflows = schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "workflows"}
 	pods      = schema.GroupVersionResource{Version: "v1", Resource: "pods"}
+	checks    = schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "iacstackcheckrequests"}
 	retries   = schema.GroupVersionResource{Group: group, Version: "v1alpha1", Resource: "iacstackretryrequests"}
-	kinds     = map[schema.GroupVersionResource]string{stacks: "IaCStack", slots: "IaCStackReconcileRequest", runs: "IaCStackRunRequest", retries: "IaCStackRetryRequest", workflows: "Workflow", pods: "Pod"}
+	kinds     = map[schema.GroupVersionResource]string{pipelines: "PipelineRun", tasks: "TaskRun", customs: "CustomRun", checks: "IaCStackCheckRequest", stacks: "IaCStack", slots: "IaCStackReconcileRequest", runs: "IaCStackRunRequest", retries: "IaCStackRetryRequest", workflows: "Workflow", pods: "Pod"}
 )
 
 type Config struct {
-	RetryContract     string      `json:"retryContract,omitempty"`
-	Operations        *Operations `json:"operations,omitempty"`
-	Cluster           string      `json:"cluster"`
-	Context           string      `json:"context"`
-	Namespace         string      `json:"namespace"`
-	WorkflowNamespace string      `json:"workflowNamespace,omitempty"`
-	Artifacts         []string    `json:"artifacts,omitempty"`
-	Logs              bool        `json:"logs,omitempty"`
+	ControllerVersion string                 `json:"controllerVersion,omitempty"`
+	PublicData        map[string]PublicGrant `json:"publicData,omitempty"`
+	RetryContract     string                 `json:"retryContract,omitempty"`
+	Operations        *Operations            `json:"operations,omitempty"`
+	Cluster           string                 `json:"cluster"`
+	Context           string                 `json:"context"`
+	Namespace         string                 `json:"namespace"`
+	WorkflowNamespace string                 `json:"workflowNamespace,omitempty"`
+	Artifacts         []string               `json:"artifacts,omitempty"`
+	Logs              bool                   `json:"logs,omitempty"`
 }
 type Service struct {
 	Config
@@ -89,7 +95,7 @@ type Service struct {
 func valid(s string) bool   { return len(validation.IsDNS1123Subdomain(s)) == 0 }
 func nsValid(s string) bool { return len(validation.IsDNS1123Label(s)) == 0 }
 func New(c Config, kubeconfig string) (*Service, error) {
-	if c.Operations != nil && !c.Operations.validate() {
+	if !c.validRelease() || c.Operations != nil && !c.Operations.validate() {
 		return nil, Invalid
 	}
 	if !nsValid(c.Cluster) || !nsValid(c.Namespace) || c.Context == "" || kubeconfig == "" || (c.WorkflowNamespace != "" && !nsValid(c.WorkflowNamespace)) {
@@ -174,7 +180,7 @@ func (s *Service) get(ctx context.Context, g schema.GroupVersionResource, name s
 		return nil, Invalid
 	}
 	ns := s.Namespace
-	if g == workflows || g == pods {
+	if g == workflows || g == pods || g == pipelines || g == tasks || g == customs {
 		ns = s.WorkflowNamespace
 		if ns == "" {
 			return nil, Unsupported
@@ -215,10 +221,16 @@ func (s *Service) page(ctx context.Context, g schema.GroupVersionResource, opts 
 	return rows, list.GetContinue(), nil
 }
 func (s *Service) tail(ctx context.Context, name string) ([]byte, error) {
+	return s.containerTail(ctx, name, "main")
+}
+func (s *Service) containerTail(ctx context.Context, name, container string) ([]byte, error) {
+	if !nsValid(container) {
+		return nil, Invalid
+	}
 	if !valid(name) || !nsValid(s.WorkflowNamespace) {
 		return nil, Invalid
 	}
-	path := fmt.Sprintf("%s/api/v1/namespaces/%s/pods/%s/log?container=main&tailLines=100&limitBytes=16384", s.host, s.WorkflowNamespace, name)
+	path := fmt.Sprintf("%s/api/v1/namespaces/%s/pods/%s/log?container=%s&tailLines=100&limitBytes=16384", s.host, s.WorkflowNamespace, name, container)
 	req, e := http.NewRequestWithContext(ctx, http.MethodGet, path, nil)
 	if e != nil {
 		return nil, Unavailable

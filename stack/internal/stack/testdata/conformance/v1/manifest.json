@@ -1,0 +1,1237 @@
+{
+  "schema": "iacstack-conformance/v1",
+  "cases": [
+    {
+      "case": "C01",
+      "variant": "typed",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/typed.json",
+      "expected": "C01/typed.expected.json",
+      "inputSHA256": "42a29df227ee2377429f0b112cf7fab5bbf299b1ca1e01a4032b8b15c7ca5e1d",
+      "expectedSHA256": "78ae03cd7aa207c8fc1be909f47bb3967dd056a223c0f3b6d9cf2af1b92a08fc"
+    },
+    {
+      "case": "C01",
+      "variant": "empty",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/empty.json",
+      "expected": "C01/empty.expected.json",
+      "inputSHA256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "expectedSHA256": "efe1ad458e8994ad9cec577efec22f8a2251dd8d670d9855187f2a88446f1918"
+    },
+    {
+      "case": "C01",
+      "variant": "count31",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/count31.json",
+      "expected": "C01/count31.expected.json",
+      "inputSHA256": "ee5043eae54f67fe83a245e669f9a9b2e04dfed0b637f43f26747aeb867af1dd",
+      "expectedSHA256": "f47dedf65a3deab3a86be991b33bdffc15a937af338abdb4c8185032d617049f"
+    },
+    {
+      "case": "C01",
+      "variant": "count32",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/count32.json",
+      "expected": "C01/count32.expected.json",
+      "inputSHA256": "ac300a507beb36cbc0791684fb5d42f30bff4639a9e11a59b65afc356323fa8b",
+      "expectedSHA256": "620638b8bb788a16711e1806c09512fabb5b63ca2258076ea7fb1986ccab6d5b"
+    },
+    {
+      "case": "C02",
+      "variant": "count33",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C02/count33.json",
+      "expected": "C02/count33.expected.json",
+      "inputSHA256": "4fd65464466d8e977620bf4ef3c260d6391199674667bcbb9082860a70a9368c",
+      "expectedSHA256": "eab3f4bac3ebf5af4c59862d5eb0b72ce2b1001b2295f6ed9faf6cf555264f38"
+    },
+    {
+      "case": "C01",
+      "variant": "depth7",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/depth7.json",
+      "expected": "C01/depth7.expected.json",
+      "inputSHA256": "bd397b39fbb9a4766ee2f9f6ed9a2e72a994104185d171b023181dedb070feb2",
+      "expectedSHA256": "7c788e25655d7c962d3da164f70b7c10ec453dc50ff1f53331a812cbca2ad5e5"
+    },
+    {
+      "case": "C01",
+      "variant": "depth8",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/depth8.json",
+      "expected": "C01/depth8.expected.json",
+      "inputSHA256": "50de3c290291313e0127bed03cee052e84cccc84de328b52063f7e3b6c117354",
+      "expectedSHA256": "0b2fa072d8dfc5deaedf5fffaa455029a7e538afb51362db4d706b0cc380f0c5"
+    },
+    {
+      "case": "C02",
+      "variant": "depth9",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C02/depth9.json",
+      "expected": "C02/depth9.expected.json",
+      "inputSHA256": "38c7b03b11d669eccda518f5b860f1a4397938b58081756cc6a3984d8fd720b1",
+      "expectedSHA256": "eab3f4bac3ebf5af4c59862d5eb0b72ce2b1001b2295f6ed9faf6cf555264f38"
+    },
+    {
+      "case": "C01",
+      "variant": "unicode255",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/unicode255.json",
+      "expected": "C01/unicode255.expected.json",
+      "inputSHA256": "d0becfbc613d79054d45fbc72dc0e274b6bb26d6caebb83ebd35166019257fa9",
+      "expectedSHA256": "e977de879d46c1a527b2467a6ab4fb47e59775f79870819bebd289997a302e41"
+    },
+    {
+      "case": "C01",
+      "variant": "unicode256",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/unicode256.json",
+      "expected": "C01/unicode256.expected.json",
+      "inputSHA256": "9fc20012e5234050ace1441cef32b7c8b6b81219d5ffe66329c6f65f9894f4a8",
+      "expectedSHA256": "de284b3e81b7938fc0e0d5d28f383d1b53c8abde1d0c72b30e3e1edca5c553e8"
+    },
+    {
+      "case": "C02",
+      "variant": "unicode257",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C02/unicode257.json",
+      "expected": "C02/unicode257.expected.json",
+      "inputSHA256": "84d806f4b1490e35441d92d1b18c6b6ab6e804c7e2ad3bc390ed38f0cb2de301",
+      "expectedSHA256": "eab3f4bac3ebf5af4c59862d5eb0b72ce2b1001b2295f6ed9faf6cf555264f38"
+    },
+    {
+      "case": "C01",
+      "variant": "integer9007199254740990",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/integer9007199254740990.json",
+      "expected": "C01/integer9007199254740990.expected.json",
+      "inputSHA256": "d19b02345a1620d883a18fab53f21794e190f8eabd9a487e521686af49392a11",
+      "expectedSHA256": "5e44c18efab26d27506a36bce9c86c0ba10868a732a17dea6ddfcad91359515d"
+    },
+    {
+      "case": "C01",
+      "variant": "integer9007199254740991",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/integer9007199254740991.json",
+      "expected": "C01/integer9007199254740991.expected.json",
+      "inputSHA256": "aefa053eb7c1fd7a1e1ab9cd93556bb29f379ee409230616f1ba756a73688d71",
+      "expectedSHA256": "7dbd4b2c3945106d25a5f2128d93efa9b0d83907ee1f17ee04d4ce689e262c8f"
+    },
+    {
+      "case": "C02",
+      "variant": "integer9007199254740992",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C02/integer9007199254740992.json",
+      "expected": "C02/integer9007199254740992.expected.json",
+      "inputSHA256": "10d358b42664888a3cad2b3b3bbd9b5eae3ae53805bb84876bbbb97154f14d98",
+      "expectedSHA256": "eab3f4bac3ebf5af4c59862d5eb0b72ce2b1001b2295f6ed9faf6cf555264f38"
+    },
+    {
+      "case": "C01",
+      "variant": "inputBytes32767",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/inputBytes32767.json",
+      "expected": "C01/inputBytes32767.expected.json",
+      "inputSHA256": "525dbfb8644bf0e0a4b095d0c3ec0993a704370c13722cdfa694897961d7ac9c",
+      "expectedSHA256": "43546ab5e48bdcbd4608d24883389c1e52c6ae18270c93c13e45f53405167fc4"
+    },
+    {
+      "case": "C01",
+      "variant": "inputBytes32768",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/inputBytes32768.json",
+      "expected": "C01/inputBytes32768.expected.json",
+      "inputSHA256": "6950fb698a36cedb55eb5765a7c21870e3cdb97076907a50169aa1b9b80a7e3d",
+      "expectedSHA256": "38e9daf3de2f0e787b4b4c7cad10cbc97ea39d0e76d9ece73996811903312960"
+    },
+    {
+      "case": "C02",
+      "variant": "inputBytes32769",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C02/inputBytes32769.json",
+      "expected": "C02/inputBytes32769.expected.json",
+      "inputSHA256": "87386bb2f3053aea4cfaee473ef8fc3f8bf6291f345abc5df73f3c94e73bc669",
+      "expectedSHA256": "eab3f4bac3ebf5af4c59862d5eb0b72ce2b1001b2295f6ed9faf6cf555264f38"
+    },
+    {
+      "case": "C01",
+      "variant": "overrideBytes8191",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "overrides",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/overrideBytes8191.json",
+      "expected": "C01/overrideBytes8191.expected.json",
+      "inputSHA256": "59f4992be35e837b43bac726878a0f7d5b113e5a2e4157f8dc97ac053f6d461f",
+      "expectedSHA256": "5eeeec36b2a0623637013657933684f177e40f64ecfb39e828017834b792dd13"
+    },
+    {
+      "case": "C01",
+      "variant": "overrideBytes8192",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "overrides",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C01/overrideBytes8192.json",
+      "expected": "C01/overrideBytes8192.expected.json",
+      "inputSHA256": "6a10cc33f8c36900f41a10f1c202adecb417ff93c920471aed0bd262f6b7ab9e",
+      "expectedSHA256": "35c7bc463494e407d608f606f76c0303f06a994fe2171872d42bb0c74d01fee0"
+    },
+    {
+      "case": "C02",
+      "variant": "overrideBytes8193",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "overrides",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C02/overrideBytes8193.json",
+      "expected": "C02/overrideBytes8193.expected.json",
+      "inputSHA256": "b5c776c71515eb5fae8307ed6c855120b6ced8537ec9b745d2aa52bf9af2884e",
+      "expectedSHA256": "eab3f4bac3ebf5af4c59862d5eb0b72ce2b1001b2295f6ed9faf6cf555264f38"
+    },
+    {
+      "case": "C02",
+      "variant": "nested-null",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C02/nested-null.json",
+      "expected": "C02/nested-null.expected.json",
+      "inputSHA256": "1852da3cec17d8a6caff5380f714d9a13317b8824b8bbd410f233025aa01eae4",
+      "expectedSHA256": "eab3f4bac3ebf5af4c59862d5eb0b72ce2b1001b2295f6ed9faf6cf555264f38"
+    },
+    {
+      "case": "C02",
+      "variant": "negative-zero",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C02/negative-zero.json",
+      "expected": "C02/negative-zero.expected.json",
+      "inputSHA256": "9db51e5a93f96507d115138bce8bcb61e86475b50ebec68e3cec3471abfc8861",
+      "expectedSHA256": "eab3f4bac3ebf5af4c59862d5eb0b72ce2b1001b2295f6ed9faf6cf555264f38"
+    },
+    {
+      "case": "C03",
+      "variant": "ordered",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C03/ordered.json",
+      "expected": "C03/ordered.expected.json",
+      "inputSHA256": "006d44ec72dac21943d7b42a11536eeba759ecbdb73da3f48f63e31b7bab7fe8",
+      "expectedSHA256": "ccb6aa5a27da918b9fcaf25777d7f5853f5121a0fcaffd1bb8bbb19c885ca61f"
+    },
+    {
+      "case": "C03",
+      "variant": "reordered",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C03/reordered.json",
+      "expected": "C03/reordered.expected.json",
+      "inputSHA256": "cbdff893463729a5e379956177d2c323d62cf472ea9efe5cc6a7e42ceff4662b",
+      "expectedSHA256": "ccb6aa5a27da918b9fcaf25777d7f5853f5121a0fcaffd1bb8bbb19c885ca61f"
+    },
+    {
+      "case": "C03",
+      "variant": "list",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "inputs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "offline",
+      "input": "C03/list.json",
+      "expected": "C03/list.expected.json",
+      "inputSHA256": "eb39bdf81810283df736fc9138ae5cafe28a46d70ac056c1f4d85e5d470ba9b1",
+      "expectedSHA256": "6b52cef1b3e060cde269ffe145f11578ed0434cb753fec6a53584bc51097d434"
+    },
+    {
+      "case": "C04",
+      "variant": "schedule",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "schedule",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C04/schedule.json",
+      "expected": "C04/schedule.expected.json",
+      "inputSHA256": "ff88268504d468b1192886ff2c1b8563cb553fad0947d02b1f30475ea3068f7f",
+      "expectedSHA256": "9e3c7732b5e2315d99f52fd983e30c9e8713d11118d5dd1d920f4b350e81e15e"
+    },
+    {
+      "case": "C05",
+      "variant": "revision",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "revision",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C05/revision.json",
+      "expected": "C05/revision.expected.json",
+      "inputSHA256": "35dd64646bc9d92505cccc31062b5e76c2019cc3f636c56792f03233cee91fef",
+      "expectedSHA256": "d8a94c911a6a0d2df7c254ff0a8455c601855bdf1fefc285a0e61cacb91fcf35"
+    },
+    {
+      "case": "C06",
+      "variant": "partial-effect",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "partial-effect",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C06/partial-effect.json",
+      "expected": "C06/partial-effect.expected.json",
+      "inputSHA256": "4d248585094014694895f36dcf9210685da5ad91d01958ed55f5815616d992b9",
+      "expectedSHA256": "434d35c154d2612c36b6cf6865c442de63be58718ede66241269252f99fdef85"
+    },
+    {
+      "case": "C07",
+      "variant": "individual",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "individual",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C07/individual.json",
+      "expected": "C07/individual.expected.json",
+      "inputSHA256": "bd524ecf95c4b9d168513510e957d96ff3f607bd45ea9ca9f5c2aac8d7d6d155",
+      "expectedSHA256": "c6528d4bc2c6256e52fc131bdefd09d708b9f9e7e1ebe79adb7594ff447f2e2d"
+    },
+    {
+      "case": "C08",
+      "variant": "missing-decision",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "missing-decision",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C08/missing-decision.json",
+      "expected": "C08/missing-decision.expected.json",
+      "inputSHA256": "78a8ae29a137e6391ed0a4d354c7a290b913fa107b57c56ea1a2a6421977d050",
+      "expectedSHA256": "999a3b5023e70c1fdbce2d868b01f869fd64b58970da228175c02f557ae8d1df"
+    },
+    {
+      "case": "C09",
+      "variant": "auxiliary-result",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "auxiliary-result",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C09/auxiliary-result.json",
+      "expected": "C09/auxiliary-result.expected.json",
+      "inputSHA256": "0847410cd752c133cea70eb086b16b55a4a9b01ad216cfb67d2debdf8ffdffd4",
+      "expectedSHA256": "30f124e79f89074fc0b92cbdb4c2b309015cc0cbbd91d68853ad7486218e8ef9"
+    },
+    {
+      "case": "C10",
+      "variant": "alias-collision",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "alias-collision",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C10/alias-collision.json",
+      "expected": "C10/alias-collision.expected.json",
+      "inputSHA256": "0d3c5fcc1d2f2ce0a26a2e360d0e0a7b7f720d17df9285b3e49e7a762e2c5801",
+      "expectedSHA256": "14226bf4541e7f8b5f233e08fd8ab66df23bf2746585cd7ac0f52e1fe9908735"
+    },
+    {
+      "case": "C11",
+      "variant": "permission",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "permission",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C11/permission.json",
+      "expected": "C11/permission.expected.json",
+      "inputSHA256": "3be52aaa0ec18c4a897619b99f79adb2d9d39691f7ac321d619fbdba4520a0a7",
+      "expectedSHA256": "e5328f8e3ec3135ab4184499d26c381af74f05a6b1a951d2a05629fad775098d"
+    },
+    {
+      "case": "C12",
+      "variant": "duplicate",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "duplicate",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C12/duplicate.json",
+      "expected": "C12/duplicate.expected.json",
+      "inputSHA256": "4836f3052cca45d573d0a6d2c7a85804c8a342497aef244250f09b45e59bde26",
+      "expectedSHA256": "efedf3171fe239ef4614b59172f717e3e29df398bd11861baba95e444022c8e1"
+    },
+    {
+      "case": "C13",
+      "variant": "read-only",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "read-only",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C13/read-only.json",
+      "expected": "C13/read-only.expected.json",
+      "inputSHA256": "7f8c1900775252da7e7f3f77e246215e56e7f1c172c697064d7c8e421d983321",
+      "expectedSHA256": "ae70df066bf45b335680a08274d03ed8fa956870e6073915b32bbd1dcd7d8a3a"
+    },
+    {
+      "case": "C14",
+      "variant": "missing-proof",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "missing-proof",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C14/missing-proof.json",
+      "expected": "C14/missing-proof.expected.json",
+      "inputSHA256": "b4b00b7ca48c7f78a199a4baa7eb8e309111976a3ae9108c39176106ec68f692",
+      "expectedSHA256": "109db24b0508b9a4e7d590df8cb6cda3cef85a0759c1499b30375a02a4db6a17"
+    },
+    {
+      "case": "C15",
+      "variant": "same-name",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "same-name",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C15/same-name.json",
+      "expected": "C15/same-name.expected.json",
+      "inputSHA256": "5ff0f0dd248c33a2bb0b32d2675c4499c20a53cacbdb1424d97930705cf939f7",
+      "expectedSHA256": "0d1eb0a4fb40e646f5741def43fecb0bc83c4b7d7aad2f0a1ae140ad0758d4d6"
+    },
+    {
+      "case": "C16",
+      "variant": "upgrade",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "upgrade",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C16/upgrade.json",
+      "expected": "C16/upgrade.expected.json",
+      "inputSHA256": "d5193db59c2c349fda0fd3d99eafc487360ccfaef3c7d7b52201a685d44e82a6",
+      "expectedSHA256": "d8c51c8daabde042d91dec907e6f9f5d5f7400c3e4df9fe4030ce0bfe1cfedee"
+    },
+    {
+      "case": "C17",
+      "variant": "typed-stack",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "typed-stack",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C17/typed-stack.json",
+      "expected": "C17/typed-stack.expected.json",
+      "inputSHA256": "c14b51ca53ef0b8854001c428060199fdfe784c6b1a8f8ec18378f231b3d59a4",
+      "expectedSHA256": "525c9b40af397471b0f004b629dc3448abcd7fc3af0cf608b838deae0d71e3b7"
+    },
+    {
+      "case": "C18",
+      "variant": "ambiguous-role",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "ambiguous-role",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C18/ambiguous-role.json",
+      "expected": "C18/ambiguous-role.expected.json",
+      "inputSHA256": "1fd1a17d14ed4dc3c3572e2617978e7846ec4c7fee3f25b6a4a1aabf1de3a11c",
+      "expectedSHA256": "999a3b5023e70c1fdbce2d868b01f869fd64b58970da228175c02f557ae8d1df"
+    },
+    {
+      "case": "C19",
+      "variant": "lost-confirmation",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "lost-confirmation",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C19/lost-confirmation.json",
+      "expected": "C19/lost-confirmation.expected.json",
+      "inputSHA256": "bfe752372099020a87605132e6c6519fe2ea37a32ae5b0df6f5105da2cdb8f91",
+      "expectedSHA256": "434d35c154d2612c36b6cf6865c442de63be58718ede66241269252f99fdef85"
+    },
+    {
+      "case": "C20",
+      "variant": "mixed-readers",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "mixed-readers",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C20/mixed-readers.json",
+      "expected": "C20/mixed-readers.expected.json",
+      "inputSHA256": "52451e0b6df3b23650ce04fdf0240913d440595a56bfa418063e4b28d59bae7f",
+      "expectedSHA256": "de65a2b9d6e61d2c483974f6acece8046d55a9328f17330ca87a6fad6fbe782f"
+    },
+    {
+      "case": "C21",
+      "variant": "legacy",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "legacy",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C21/legacy.json",
+      "expected": "C21/legacy.expected.json",
+      "inputSHA256": "619cccfb7910aa0d51ff259d41ecb3a3f19dd355c5af4a3c1f4e50e175c51b00",
+      "expectedSHA256": "a9f2d8d9a158f35a39d72a5b0b46789aef47b9cec41b18e31acf3a7cd8d2ff1f"
+    },
+    {
+      "case": "C22",
+      "variant": "invalid-edge",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "invalid-edge",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C22/invalid-edge.json",
+      "expected": "C22/invalid-edge.expected.json",
+      "inputSHA256": "adbd752133b76d13979db61e7be8042c8040bfb1cfcbea5754f1538d2f407f48",
+      "expectedSHA256": "999a3b5023e70c1fdbce2d868b01f869fd64b58970da228175c02f557ae8d1df"
+    },
+    {
+      "case": "C23",
+      "variant": "native-logs",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "native-logs",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C23/native-logs.json",
+      "expected": "C23/native-logs.expected.json",
+      "inputSHA256": "d3901d65aeca9d2a0f28cb1ce2763a213a52f518ee5eacfa043b4c2d04b33c51",
+      "expectedSHA256": "eda4e9cfcebf910f456aceb8e436d58ca61c70099e576fbb5490b7e4c36d8fa2"
+    },
+    {
+      "case": "C24",
+      "variant": "fleet",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "fleet",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C24/fleet.json",
+      "expected": "C24/fleet.expected.json",
+      "inputSHA256": "32a880e592db27f8d56578572011938668d9176be5cac8d63d1afb395784a52d",
+      "expectedSHA256": "d1a4114f5c5cc5f62c82c2cd2596e2b70a8027c50719a58ad3b73aff7be090ec"
+    },
+    {
+      "case": "C25",
+      "variant": "second-offering",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "second-offering",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C25/second-offering.json",
+      "expected": "C25/second-offering.expected.json",
+      "inputSHA256": "9e150934939297ab229934ab7c0602fc35d330386af819fa613929b8bf4ecb92",
+      "expectedSHA256": "89c7005938f199ad532acd4907edb56af06bf6d1c493a2cb837ff19961f0e154"
+    },
+    {
+      "case": "C26",
+      "variant": "duplicate-event",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "duplicate-event",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C26/duplicate-event.json",
+      "expected": "C26/duplicate-event.expected.json",
+      "inputSHA256": "d01baddd691790e4afe79809afd0adaccf2831ae6d196c171ba06c78b47d56ed",
+      "expectedSHA256": "7bee9a11d8906d474c68913874c3e9f16a4517b273da6f79f1d41ef06b617e57"
+    },
+    {
+      "case": "C27",
+      "variant": "closed-window",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "closed-window",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C27/closed-window.json",
+      "expected": "C27/closed-window.expected.json",
+      "inputSHA256": "29bda868d2584fee3da6c4e43bbeda7d75dd31024b7ed3a7ca938ea3f08a3bfa",
+      "expectedSHA256": "d66e8ac16061f22b8e7e8cf82be6af9094d9a98a93c9d8685e9aa4df0feb190c"
+    },
+    {
+      "case": "C28",
+      "variant": "leader-loss",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "leader-loss",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C28/leader-loss.json",
+      "expected": "C28/leader-loss.expected.json",
+      "inputSHA256": "626a9c3693c19fb44e97507cd16085739d801b18f192aa37cfaf93ff452d2029",
+      "expectedSHA256": "a7ddd5d3585480b331b1de06b4e53d95ba8fd976a52bcc631d4af3577c62bd5c"
+    },
+    {
+      "case": "C29",
+      "variant": "sink-outage",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "sink-outage",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C29/sink-outage.json",
+      "expected": "C29/sink-outage.expected.json",
+      "inputSHA256": "97cbd8e342dfee4cfc2e83eab4ab89e13dc504e00d55051ee54b70bc8a8f4633",
+      "expectedSHA256": "ed1bcdc508801fccf0120a2e0c2d153c0261d91d8fbb592e34f371a2522aa616"
+    },
+    {
+      "case": "C30",
+      "variant": "single-engine",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "single-engine",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C30/single-engine.json",
+      "expected": "C30/single-engine.expected.json",
+      "inputSHA256": "e1fd626b42a6b94e2650a4038ded0697b7b05843a7183a8c4b79442f43a4ec74",
+      "expectedSHA256": "3695bb36a7463b4298f9d5daca484c0547b8da9db8ce857ee12758dfcb3885e6"
+    },
+    {
+      "case": "C04",
+      "variant": "stale",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "schedule",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C04/stale.json",
+      "expected": "C04/stale.expected.json",
+      "inputSHA256": "266f34d64d6de7b4441b7fe5720d51d32a85b7504366dfd278de4b621cd89c46",
+      "expectedSHA256": "109db24b0508b9a4e7d590df8cb6cda3cef85a0759c1499b30375a02a4db6a17"
+    },
+    {
+      "case": "C04",
+      "variant": "revision-only",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "schedule",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C04/revision-only.json",
+      "expected": "C04/revision-only.expected.json",
+      "inputSHA256": "c6030b4ace89fdab09dff257b4b7cd9f7aed8ff671ab28f4bfac4e62e5614fe6",
+      "expectedSHA256": "d8a94c911a6a0d2df7c254ff0a8455c601855bdf1fefc285a0e61cacb91fcf35"
+    },
+    {
+      "case": "C04",
+      "variant": "uid-change",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "schedule",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C04/uid-change.json",
+      "expected": "C04/uid-change.expected.json",
+      "inputSHA256": "969fc75048be86ca5e8ddbef1deb0574230241b2c542dbb2a14f898cf11801a6",
+      "expectedSHA256": "d8a94c911a6a0d2df7c254ff0a8455c601855bdf1fefc285a0e61cacb91fcf35"
+    },
+    {
+      "case": "C04",
+      "variant": "expired",
+      "clock": "2026-12-25T12:00:00Z",
+      "consumers": [
+        "controller",
+        "cli",
+        "backstage",
+        "stack-mcp"
+      ],
+      "operation": "schedule",
+      "profile": "v1alpha1",
+      "engines": [
+        "Argo",
+        "Tekton"
+      ],
+      "proof": "runtime-required",
+      "input": "C04/expired.json",
+      "expected": "C04/expired.expected.json",
+      "inputSHA256": "1dc026b39cc0a322a12710958af89e739e296955898093f403beab0e2f5ba066",
+      "expectedSHA256": "d8a94c911a6a0d2df7c254ff0a8455c601855bdf1fefc285a0e61cacb91fcf35"
+    }
+  ]
+}

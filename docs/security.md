@@ -1,5 +1,9 @@
 # Security and contract boundaries
 
+For the [Stack 0.2.0 candidate](adoption-085.md), use separate stdio processes. The offline process receives only public examples and an optional operator-selected plugin and document. Never grant it credentials. The plugin is an independently obtained product, executed by absolute path from a verified private copy. Use an isolated Linux account with private temporary space and host resource controls. CLI limits and a clean environment supplement host isolation. They cannot prevent a client from sending its own data to a model provider. Use the local console with synthetic data for sensitive environments.
+
+The v0.8.5 connected profile adds no CLI execution. Public status reads require live Kubernetes access and an enrolled stack UID, key and allowed value. Users with direct Kubernetes read permissions can still see controller status outside MCP. Keep all published status data public. Deployment pins and reader coverage are operator attestations. Never authorize operations based on discovery, a capability flag, draft or check result.
+
 The [v0.5.0 request API](https://github.com/iacstack/iac-stack-controller/blob/v0.5.0/docs/run-request-api.md), [slot contract](https://github.com/iacstack/iac-stack-controller/blob/v0.5.0/docs/reconciliation-triggers.md) and [execution contract](https://github.com/iacstack/iac-stack-controller/blob/v0.5.0/docs/iacstack-execution-contract.md) govern the released baseline. For the separately pinned development path see [retry](retry-development.md). RFC-005 and RFC-006 are proposals. Kubernetes discovery only proves that the resources are served. Verify controller, CRDs and runner versions as an installation prerequisite.
 
 ## Isolation

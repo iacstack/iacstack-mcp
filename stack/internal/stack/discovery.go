@@ -40,7 +40,7 @@ func (s *Service) discovery(ctx context.Context) (map[string]string, error) {
 		return nil, Unsupported
 	}
 	out := map[string]string{}
-	for g, verb := range map[schema.GroupVersionResource]string{stacks: "get", runs: "create", slots: "patch", retries: "create"} {
+	for g, verb := range map[schema.GroupVersionResource]string{stacks: "get", runs: "create", slots: "patch", retries: "create", checks: "create"} {
 		out[g.Resource] = string(Unsupported)
 		for _, r := range list.APIResources {
 			if r.Name == g.Resource && r.Kind == kinds[g] && r.Namespaced && slices.Contains(r.Verbs, "get") && slices.Contains(r.Verbs, verb) {

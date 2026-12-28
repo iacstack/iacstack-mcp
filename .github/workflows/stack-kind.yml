@@ -69,4 +69,8 @@ jobs:
           set -euo pipefail
           cd stack
           if [[ "$LANE" != released ]]; then go test -race -count=1 ./...; fi
-          bash e2e/kind.sh "$LANE"
+          if [[ "$LANE" == released && "$(bash ../scripts/version.sh print stack)" == 0.2.0 ]]; then
+            bash e2e/kind.sh release085
+          else
+            bash e2e/kind.sh "$LANE"
+          fi

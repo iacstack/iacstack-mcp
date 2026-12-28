@@ -55,12 +55,16 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_REPOSITORY" == iacstack/iacstack-mcp && "$GITHUB_REF" == refs/heads/main && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
-          version=$(bash scripts/version.sh print)
+          version=$(bash scripts/version.sh print stack)
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq length) == 0 ]]
-      - name: Build independent archives and test actual installations
+      - name: Build and verify only the independent Stack archive
         run: |
-          bash scripts/package.sh "$RUNNER_TEMP/dist"
-          bash scripts/smoke.sh "$RUNNER_TEMP/dist"
+          set -euo pipefail
+          python3 -B -m unittest discover -s scripts -p 'test_component_versions.py'
+          bash scripts/package.sh "$RUNNER_TEMP/dist" --release-stack
+          python3 -B scripts/release_guard.py stack-archives "$RUNNER_TEMP/dist" "$(bash scripts/version.sh print stack)"
+          bash stack/e2e/plugin085.sh "$RUNNER_TEMP/pinned"
+          python3 -B scripts/smoke_stack_local.py "$RUNNER_TEMP/dist" "$RUNNER_TEMP/pinned/kubectl-iacstack" --release-stack
       - name: Compile Linux arm64 only
         run: |
           for module in stack policy-gate; do
@@ -73,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version=$(bash scripts/version.sh print)
+          version=$(bash scripts/version.sh print stack)
           count=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq length)
           [[ "$count" =~ ^[0-9]+$ ]]
           if [[ "$count" == 0 ]]; then echo 'stage=true' >> "$GITHUB_OUTPUT"; fi
@@ -142,7 +146,8 @@ jobs:
         run: |
           set -euo pipefail
           api="repos/$GH_REPO"
-          version=$(gh api "$api/contents/VERSION?ref=$GITHUB_SHA" --jq .content | base64 -d)
+          version=$(gh api "$api/contents/stack/VERSION?ref=$GITHUB_SHA" --jq .content | base64 -d)
+          [[ "$version" == 0.2.0 && "$(bash scripts/version.sh print policy-gate)" == 0.1.0 ]]
           [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           tag="v$version"
           [[ "$QUALIFICATION_RUN" =~ ^[0-9]+$ ]]
@@ -154,23 +159,23 @@ jobs:
             python3 -B scripts/release_guard.py push "$GITHUB_SHA" ".github/workflows/$workflow" <<<"$runs"
           done
           [[ $(gh api "$api/git/matching-refs/tags/$tag" --jq length) == 0 ]]
-          gh api "$api/contents/RELEASE.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          gh api "$api/contents/stack/RELEASE.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
           test -s notes.md
           [[ "$APPROVED_CHECKSUMS" =~ ^[a-f0-9]{64}$ ]]
           echo "$APPROVED_CHECKSUMS  dist/SHA256SUMS" | sha256sum --strict -c -
-          python3 -B scripts/release_guard.py archives dist "$version"
+          python3 -B scripts/release_guard.py stack-archives dist "$version"
           (cd dist && sha256sum --strict -c SHA256SUMS)
-          assets=(SHA256SUMS "iacstack-mcp_${tag}_linux_amd64.tar.gz" "iac-policy-gate-mcp_${tag}_linux_amd64.tar.gz")
+          assets=(SHA256SUMS "iacstack-mcp_${tag}_linux_amd64.tar.gz")
           # A retry may resume only the same unpublished draft, with the same accepted bytes.
           drafts() {
             gh api --paginate "$api/releases?per_page=100" | jq -sc --arg tag "$tag" '[.[][] | select(.tag_name==$tag)]'
           }
           existing=$(drafts)
           if [[ $(jq length <<<"$existing") == 0 ]]; then
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "IaC Stack MCP and IaC Policy Gate MCP $tag" --notes-file notes.md
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "IaC Stack MCP $tag" --notes-file notes.md
             existing=$(drafts)
           fi
-          names=$(python3 -B scripts/release_guard.py draft "$GITHUB_SHA" "$version" notes.md <<<"$existing")
+          names=$(python3 -B scripts/release_guard.py stack-draft "$GITHUB_SHA" "$version" notes.md <<<"$existing")
           # Refuse mismatched existing bytes before uploading anything; no clobber.
           for file in "${assets[@]}"; do
             if grep -Fxq "$file" <<<"$names"; then
@@ -185,8 +190,8 @@ jobs:
             fi
           done
           existing=$(drafts)
-          python3 -B scripts/release_guard.py draft "$GITHUB_SHA" "$version" notes.md <<<"$existing" > uploaded-names
-          [[ $(wc -l < uploaded-names) == 3 ]]
+          python3 -B scripts/release_guard.py stack-draft "$GITHUB_SHA" "$version" notes.md <<<"$existing" > uploaded-names
+          [[ $(wc -l < uploaded-names) == "${#assets[@]}" ]]
           for file in "${assets[@]}"; do
             id=$(jq -er --arg file "$file" '.[0].assets[] | select(.name==$file) | .id' <<<"$existing")
             gh api -H 'Accept: application/octet-stream' "$api/releases/assets/$id" > uploaded

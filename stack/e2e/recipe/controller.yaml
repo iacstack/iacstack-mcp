@@ -1,0 +1,12 @@
+replicaCount: 1
+controller:
+  watchAllNamespaces: true
+workflows: []
+nativeWorkflows:
+- stackNamespace: platform-system
+  namespace: argo-workflows
+  serviceAccountName: iacstack-runner
+- stackNamespace: tekton-lab
+  namespace: tekton-lab
+  serviceAccountName: iacstack-runner
+  engine: tekton

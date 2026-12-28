@@ -48,14 +48,14 @@ func review(key string, input io.Reader, tty, output io.Writer) error {
 		return stack.Invalid
 	}
 	var r stack.Review
-	if json.Unmarshal(raw, &r) != nil || !bytes.Equal(raw, r.Bytes()) || r.Contract != "iacstack-mcp/consent/v1" || r.Expires <= time.Now().Unix() || r.Expires > time.Now().Unix()+120 {
+	if json.Unmarshal(raw, &r) != nil || !bytes.Equal(raw, r.Bytes()) || !r.ValidContract() || r.Expires <= time.Now().Unix() || r.Expires > time.Now().Unix()+120 {
 		return stack.Invalid
 	}
 	msg, _ := json.MarshalIndent(r, "", "  ")
 	for _, v := range strings.Split(string(msg), "\n") {
 		fmt.Fprintln(tty, strconv.QuoteToASCII(v))
 	}
-	if (r.Proposal.Kind != "run" && r.Proposal.Kind != "reconcile" && r.Proposal.Kind != "retry") || r.Proposal.Stack != r.Target.Name || r.Target.UID == "" || r.Nonce == "" {
+	if (r.Proposal.Kind != "run" && r.Proposal.Kind != "reconcile" && r.Proposal.Kind != "retry" && r.Proposal.Kind != "check") || r.Proposal.Stack != r.Target.Name || r.Target.UID == "" || r.Nonce == "" {
 		return stack.Invalid
 	}
 	if r.Proposal.Kind == "retry" && (r.Retry == nil || r.Retry.WorkflowUID == "" || r.Retry.WorkflowUID != r.Proposal.ExecutionUID || r.Retry.SnapshotHash == "" || r.Retry.IntentHash == "") {

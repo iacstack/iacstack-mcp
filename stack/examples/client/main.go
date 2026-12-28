@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -20,12 +21,21 @@ func main() {
 	server := flag.String("server", "", "absolute path to the trusted server executable")
 	config := flag.String("config", "", "trusted profile")
 	kube := flag.String("kubeconfig", "", "trusted static kubeconfig")
+	offline := flag.Bool("offline", false, "cluster-free server")
+	cli := flag.String("cli", "", "pinned kubectl-iacstack path")
+	workflow := flag.String("workflow", "", "one public workflow YAML")
+	tf := flag.String("terraform-runner", "", "reviewed Terraform runner image digest")
+	tofu := flag.String("opentofu-runner", "", "reviewed OpenTofu runner image digest")
+	gate := flag.Bool("runner-gate-v121", false, "all enrolled runners include Gate v1.2.1")
 	flag.Parse()
-	if !filepath.IsAbs(*server) || !filepath.IsAbs(*config) || !filepath.IsAbs(*kube) {
+	if !filepath.IsAbs(*server) || flag.NArg() != 0 || (!*offline && (!filepath.IsAbs(*config) || !filepath.IsAbs(*kube) || *cli != "" || *workflow != "" || *tf != "" || *tofu != "" || *gate)) || (*offline && (*config != "" || *kube != "")) {
 		flag.Usage()
 		os.Exit(2)
 	}
 	cmd := exec.Command(*server, "-config", *config, "-kubeconfig", *kube)
+	if *offline {
+		cmd = exec.Command(*server, "-offline", "-cli", *cli, "-workflow", *workflow, "-terraform-runner", *tf, "-opentofu-runner", *tofu, "-runner-gate-v121="+strconv.FormatBool(*gate))
+	}
 	cmd.Env = []string{"LANG=C"}
 	cmd.Stderr = os.Stderr
 	ctx := context.Background()
@@ -57,6 +67,11 @@ func main() {
 			continue
 		}
 		call, cancel := context.WithTimeout(ctx, 20*time.Second)
+		if q.Name == "local_read_checks" {
+			out.Encode(readChecks(call, q.Arguments, session.CallTool))
+			cancel()
+			continue
+		}
 		r, e := session.CallTool(call, &mcp.CallToolParams{Name: q.Name, Arguments: q.Arguments})
 		cancel()
 		switch {
